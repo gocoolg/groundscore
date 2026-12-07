@@ -1,7 +1,7 @@
 import {
   createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
   getMatchResult, getDeliveryDisplayNotation, getOversNewestFirst, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
-} from "./js/quick-score-engine.js";
+} from "./js/quick-score-engine.js?v=gs-20261207-engine-export-fix";
 
 const STORAGE_KEY = "groundscore.quickMatch.v2";
 const LEGACY_STORAGE_KEY = "groundscore.quickScore.v1";
