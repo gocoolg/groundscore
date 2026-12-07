@@ -1,6 +1,6 @@
 import {
   createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
-  getMatchResult, groupOvers, recordDelivery, undoLastDelivery
+  getMatchResult, getDeliveryDisplayNotation, groupOvers, recordDelivery, undoLastDelivery
 } from "./js/quick-score-engine.js";
 
 const STORAGE_KEY = "groundscore.quickMatch.v2";
@@ -25,7 +25,11 @@ function normalizeInnings(value, players, overs, target = null) {
     playersPerSide: Number(value.playersPerSide || players),
     totalOvers: Number(value.totalOvers || overs),
     target: value.target ?? target,
-    balls: Array.isArray(value.balls) ? value.balls : [],
+    balls: Array.isArray(value.balls) ? value.balls.map(ball => {
+      if (ball?.isWicket === true && ball.kind === "wide") return { ...ball, notation: "WD+W" };
+      if (ball?.isWicket === true && ball.kind === "no-ball") return { ...ball, notation: "NB+W" };
+      return ball;
+    }) : [],
     completed: Boolean(value.completed),
     completionReason: value.completionReason || null
   };
@@ -335,10 +339,12 @@ function renderExtraSelection() {
   });
   if (pendingExtraKind) {
     const name = pendingExtraKind === "no-ball" ? "NO BALL" : "WIDE";
-    prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — TAP RUNS OR WICKET";
+    prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — TAP RUNS OR RECORD WICKET";
     hint.textContent = "Selected: " + name; runHint.textContent = "Tap 0, 1, 2, 3, 4, 6 or Wicket";
+    $("quickRecordExtraWicketBtn").disabled = false;
   } else {
     prompt.classList.add("hidden"); hint.textContent = "Then tap the runs above"; runHint.textContent = "Tap the result of the ball";
+    $("quickRecordExtraWicketBtn").disabled = true;
   }
 }
 
@@ -434,7 +440,7 @@ function renderOverCards(inningsData, isCurrent) {
       if (ball.kind === "run" && ball.runs === 4) className += " kind-run-four";
       if (ball.kind === "run" && ball.runs === 6) className += " kind-run-six";
       if (ball.isWicket === true) className += " has-wicket";
-      const label = ball.notation || (ball.kind === "wide" ? "WD+0" : ball.kind === "no-ball" ? "NB+0" : "W");
+      const label = getDeliveryDisplayNotation(ball);
       return '<span class="' + className + '" aria-label="' + escapeHtml(label) + '">' + escapeHtml(label) + '</span>';
     }).join("");
     const legalLabel = group.legalBalls === 6 ? "6 legal balls" : group.legalBalls + " legal balls";
@@ -531,7 +537,7 @@ function render() {
     match.currentInnings === 1 && innings.completed ? "Start second innings →" :
     match.currentInnings === 1 ? "End first innings →" : "End second innings →";
   $("quickUndoBtn").disabled = spectatorMode || innings.balls.length === 0;
-  document.querySelectorAll(".quick-score-key, .quick-extra-key, #quickCancelExtraBtn").forEach(button => { button.disabled = spectatorMode || innings.completed; });
+  document.querySelectorAll(".quick-score-key, .quick-extra-key, #quickCancelExtraBtn, #quickRecordExtraWicketBtn").forEach(button => { button.disabled = spectatorMode || innings.completed; });
   $("quickScoringControls").classList.toggle("hidden", spectatorMode);
   $("quickOverList").innerHTML = renderOverCards(innings, !innings.completed);
   renderChase();
@@ -598,6 +604,10 @@ document.querySelector(".quick-extras-pad").addEventListener("click", event => {
   const button = event.target.closest("button[data-extra]");
   if (!button || button.disabled) return;
   setPendingExtra(button.dataset.extra);
+});
+$("quickRecordExtraWicketBtn").addEventListener("click", () => {
+  if (!pendingExtraKind || !innings || innings.completed || spectatorMode) return;
+  addDelivery(pendingExtraKind, 0, { wicket: true });
 });
 $("quickCancelExtraBtn").addEventListener("click", clearPendingExtra);
 $("quickUndoBtn").addEventListener("click", undoDelivery);

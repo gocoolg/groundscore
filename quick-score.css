@@ -234,3 +234,7 @@ body.quick-scorecard-open{overflow:hidden}
 }
 
 .quick-match-card-footer .btn:disabled{opacity:.38;cursor:not-allowed}
+
+.quick-extra-selection-actions{display:flex;align-items:center;gap:10px}
+.quick-extra-wicket-btn{border:0;border-radius:8px;background:#ffe7e7;color:#a51e2c;padding:7px 10px;font-size:10px;font-weight:950;white-space:nowrap}
+.quick-extra-wicket-btn:disabled{opacity:.4;cursor:not-allowed}

@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-wicket-match-list">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-wicket-display-fix">
 </head>
 <body>
   <header class="topbar">
@@ -139,8 +139,11 @@
           <button type="button" class="quick-extra-key" data-extra="no-ball" aria-pressed="false"><strong>No Ball</strong><small>Not a legal ball</small></button>
         </div>
         <div id="quickExtraSelection" class="quick-extra-selection hidden" aria-live="polite">
-          <span id="quickExtraSelectionLabel">NO BALL SELECTED — TAP THE RUNS ABOVE</span>
-          <button id="quickCancelExtraBtn" type="button" class="quick-cancel-extra">Cancel</button>
+          <span id="quickExtraSelectionLabel">NO BALL SELECTED — TAP RUNS OR RECORD WICKET</span>
+          <div class="quick-extra-selection-actions">
+            <button id="quickRecordExtraWicketBtn" type="button" class="quick-extra-wicket-btn" disabled>Wicket (W)</button>
+            <button id="quickCancelExtraBtn" type="button" class="quick-cancel-extra">Cancel</button>
+          </div>
         </div>
 
         <div class="quick-action-row">
@@ -212,6 +215,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-wicket-match-list"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-wicket-display-fix"></script>
 </body>
 </html>

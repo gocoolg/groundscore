@@ -58,6 +58,16 @@ export function getMatchResult(match) {
   return "First innings side won by " + (first.totalRuns - second.totalRuns) + " runs";
 }
 
+export function getDeliveryDisplayNotation(ball) {
+  if (ball?.kind === "wide" && ball.isWicket === true) return "WD+W";
+  if (ball?.kind === "no-ball" && ball.isWicket === true) return "NB+W";
+  if (ball?.kind === "wicket") return "W";
+  if (ball?.notation) return String(ball.notation);
+  if (ball?.kind === "wide") return "WD+0";
+  if (ball?.kind === "no-ball") return "NB+0";
+  return "—";
+}
+
 export function recordDelivery(innings, kind, runs = 0, options = {}) {
   if (!innings || innings.completed) throw new Error("This innings has ended.");
   const info = DELIVERY_INFO[kind];

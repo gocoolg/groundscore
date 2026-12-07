@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
+  createQuickInnings, endInnings, getChaseProgress, getDeliveryDisplayNotation, getInningsSummary,
   getMatchResult, groupOvers, recordDelivery, undoLastDelivery
 } from "../js/quick-score-engine.js";
 
@@ -169,4 +169,11 @@ test("manual end requires a delivery and can be reopened with undo", () => {
   innings = undoLastDelivery(innings);
   assert.equal(innings.completed, false);
   assert.equal(innings.balls.length, 0);
+});
+
+test("combined wicket deliveries always display wicket notation even when saved text is stale", () => {
+  assert.equal(getDeliveryDisplayNotation({kind:"wide",notation:"WD+0",isWicket:true}), "WD+W");
+  assert.equal(getDeliveryDisplayNotation({kind:"no-ball",notation:"NB+0",isWicket:true}), "NB+W");
+  assert.equal(getDeliveryDisplayNotation({kind:"wide",notation:"WD+4",isWicket:false}), "WD+4");
+  assert.equal(getDeliveryDisplayNotation({kind:"wicket",notation:"W",isWicket:true}), "W");
 });
