@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createQuickInnings, endInnings, getChaseProgress, getDeliveryDisplayNotation, getInningsSummary,
-  getMatchResult, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
+  getMatchResult, getOversNewestFirst, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
 } from "../js/quick-score-engine.js";
 
 test("creates validated innings and supports an optional chase target", () => {
@@ -339,4 +339,30 @@ test("a six from the bat on a no-ball celebrates six but a wide run does not cel
   innings = createQuickInnings(11, 2);
   next = recordDelivery(innings, "wide", 4);
   assert.deepEqual(getScoreCelebrationEvents(innings, next), []);
+});
+
+test("shows newest over first while preserving ball order and chronological numbering", () => {
+  let innings = createQuickInnings(11, 4);
+  for (let ball = 0; ball < 18; ball += 1) {
+    innings = recordDelivery(innings, "run", ball % 7 === 0 ? 4 : 1);
+  }
+
+  const chronological = groupOvers(innings);
+  const display = getOversNewestFirst(innings);
+  assert.deepEqual(display.map(over => over.overNumber), [3, 2, 1]);
+  assert.deepEqual(display.map(over => over.runs), chronological.slice().reverse().map(over => over.runs));
+  assert.deepEqual(display[0].balls, chronological[2].balls);
+  assert.deepEqual(display[2].balls, chronological[0].balls);
+});
+
+test("the current partial over appears first in newest-first display", () => {
+  let innings = createQuickInnings(11, 3);
+  for (let ball = 0; ball < 6; ball += 1) innings = recordDelivery(innings, "run", 1);
+  innings = recordDelivery(innings, "run", 4);
+
+  const display = getOversNewestFirst(innings);
+  assert.equal(display[0].overNumber, 2);
+  assert.equal(display[0].legalBalls, 1);
+  assert.equal(display[1].overNumber, 1);
+  assert.equal(display[1].legalBalls, 6);
 });

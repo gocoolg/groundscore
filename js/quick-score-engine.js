@@ -61,6 +61,11 @@ export function getMatchResult(match) {
   return "First innings side won by " + runMargin + (runMargin === 1 ? " run" : " runs");
 }
 
+
+export function getOversNewestFirst(innings) {
+  return groupOvers(innings).slice().reverse();
+}
+
 export function getScoreCelebrationEvents(previousInnings, nextInnings) {
   if (!previousInnings || !nextInnings || !Array.isArray(nextInnings.balls) || !nextInnings.balls.length) return [];
   const previousSummary = getInningsSummary(previousInnings);

@@ -1,6 +1,6 @@
 import {
   createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
-  getMatchResult, getDeliveryDisplayNotation, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
+  getMatchResult, getDeliveryDisplayNotation, getOversNewestFirst, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
 } from "./js/quick-score-engine.js";
 
 const STORAGE_KEY = "groundscore.quickMatch.v2";
@@ -511,10 +511,10 @@ function getResultMessage() {
 }
 
 function renderOverCards(inningsData, isCurrent) {
-  const groups = groupOvers(inningsData);
+  const groups = getOversNewestFirst(inningsData);
   if (!groups.length) return '<div class="quick-empty">No deliveries recorded yet.</div>';
   return groups.map((group, index) => {
-    const current = isCurrent && index === groups.length - 1 && !inningsData.completed;
+    const current = isCurrent && index === 0 && !inningsData.completed;
     const eventHtml = group.balls.map(ball => {
       let className = "quick-ball-chip kind-" + ball.kind;
       if (ball.kind === "run" && ball.runs === 4) className += " kind-run-four";
