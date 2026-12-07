@@ -11,7 +11,8 @@ test("creates validated innings and supports an optional chase target", () => {
   assert.equal(innings.totalOvers, 12);
   assert.equal(innings.target, null);
   assert.equal(createQuickInnings(8, 12, 75).target, 75);
-  assert.equal(createQuickInnings(1, 10).playersPerSide, 1);\n  assert.throws(() => createQuickInnings(0, 10), /Players per side/);
+  assert.equal(createQuickInnings(1, 10).playersPerSide, 1);
+  assert.throws(() => createQuickInnings(0, 10), /Players per side/);
   assert.throws(() => createQuickInnings(11, 51), /Overs/);
   assert.throws(() => createQuickInnings(11, 10, 0), /target/);
 });
