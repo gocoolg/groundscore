@@ -61,6 +61,32 @@ export function getMatchResult(match) {
   return "First innings side won by " + runMargin + (runMargin === 1 ? " run" : " runs");
 }
 
+export function getScoreCelebrationEvents(previousInnings, nextInnings) {
+  if (!previousInnings || !nextInnings || !Array.isArray(nextInnings.balls) || !nextInnings.balls.length) return [];
+  const previousSummary = getInningsSummary(previousInnings);
+  const nextSummary = getInningsSummary(nextInnings);
+  const delivery = nextInnings.balls[nextInnings.balls.length - 1];
+  const events = [];
+
+  if (delivery.isWicket === true || delivery.kind === "wicket") {
+    events.push("wicket");
+  } else if (Number(delivery.runsOffBat) === 6) {
+    events.push("six");
+  } else if (Number(delivery.runsOffBat) === 4) {
+    events.push("four");
+  }
+
+  const previousOver = Math.floor(previousSummary.legalBalls / 6);
+  const nextOver = Math.floor(nextSummary.legalBalls / 6);
+  if (nextSummary.legalBalls > previousSummary.legalBalls &&
+      nextOver > previousOver &&
+      nextSummary.legalBalls % 6 === 0) {
+    events.push("over");
+  }
+
+  return events;
+}
+
 export function getDeliveryDisplayNotation(ball) {
   if (ball?.kind === "wide" && ball.isWicket === true) return "WD+W";
   if (ball?.kind === "no-ball" && ball.isWicket === true) return "NB+W";

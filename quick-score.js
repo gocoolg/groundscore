@@ -1,6 +1,6 @@
 import {
   createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
-  getMatchResult, getDeliveryDisplayNotation, groupOvers, recordDelivery, undoLastDelivery
+  getMatchResult, getDeliveryDisplayNotation, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
 } from "./js/quick-score-engine.js";
 
 const STORAGE_KEY = "groundscore.quickMatch.v2";
@@ -381,11 +381,75 @@ function startNewMatch(event) {
     clearPendingExtra(); persistLocal(); render(); queueCloudSave();
   } catch (error) { showSetupError(error.message); }
 }
+const SCORE_CELEBRATIONS = {
+  four: { kicker: "BOUNDARY", title: "FOUR!", detail: "RACES TO THE ROPE" },
+  six: { kicker: "MAXIMUM", title: "SIX!", detail: "OUT OF THE GROUND" },
+  wicket: { kicker: "BIG MOMENT", title: "WICKET!", detail: "A BREAKTHROUGH" },
+  over: { kicker: "OVER COMPLETE", title: "6 BALLS", detail: "NEW OVER" }
+};
+let scoreCelebrationQueue = [];
+let scoreCelebrationTimer = null;
+let scoreCelebrationActive = false;
+
+function enqueueScoreCelebrations(events) {
+  if (!Array.isArray(events) || !events.length || spectatorMode) return;
+  scoreCelebrationQueue.push(...events);
+  playNextScoreCelebration();
+}
+
+function playNextScoreCelebration() {
+  if (scoreCelebrationActive || !scoreCelebrationQueue.length) return;
+  const event = scoreCelebrationQueue.shift();
+  const config = SCORE_CELEBRATIONS[event.type];
+  if (!config) {
+    playNextScoreCelebration();
+    return;
+  }
+
+  const board = $("quickBoard");
+  $("quickCelebrationKicker").textContent = config.kicker;
+  $("quickCelebrationTitle").textContent = config.title;
+  $("quickCelebrationDetail").textContent = event.detail || config.detail;
+
+  board.classList.remove(
+    "is-celebrating", "celebration-four", "celebration-six",
+    "celebration-wicket", "celebration-over"
+  );
+  void board.offsetWidth;
+  board.classList.add("is-celebrating", "celebration-" + event.type);
+  scoreCelebrationActive = true;
+
+  scoreCelebrationTimer = window.setTimeout(() => {
+    board.classList.remove(
+      "is-celebrating", "celebration-four", "celebration-six",
+      "celebration-wicket", "celebration-over"
+    );
+    scoreCelebrationActive = false;
+    scoreCelebrationTimer = null;
+    if (scoreCelebrationQueue.length) {
+      scoreCelebrationTimer = window.setTimeout(playNextScoreCelebration, 100);
+    }
+  }, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 650 : 1050);
+}
+
 function addDelivery(kind, runs, options = {}) {
   if (!match || !innings || innings.completed || spectatorMode) return;
   showScoreError("");
   try {
-    innings = recordDelivery(innings, kind, runs, options);
+    const previousInnings = innings;
+    const nextInnings = recordDelivery(previousInnings, kind, runs, options);
+    const celebrationEvents = getScoreCelebrationEvents(previousInnings, nextInnings).map(type => {
+      if (type !== "over") return { type };
+      const overGroups = groupOvers(nextInnings);
+      const completedOver = overGroups[overGroups.length - 1];
+      return {
+        type,
+        detail: completedOver
+          ? "OVER " + completedOver.overNumber + " · " + completedOver.runs + " RUNS"
+          : "SIX LEGAL BALLS"
+      };
+    });
+    innings = nextInnings;
     if (match.currentInnings === 1) {
       match.innings1 = innings;
       if (innings.completed) match.status = "innings_break";
@@ -394,6 +458,7 @@ function addDelivery(kind, runs, options = {}) {
       if (innings.completed) { match.status = "completed"; match.result = getMatchResult(match); }
     }
     clearPendingExtra(); persistLocal(); render(); queueCloudSave();
+    enqueueScoreCelebrations(celebrationEvents);
   } catch (error) { showScoreError(error.message); }
 }
 function undoDelivery() {

@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-mobile-match-review">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-score-celebrations">
 </head>
 <body>
   <header class="topbar">
@@ -82,7 +82,7 @@
         </div>
       </div>
 
-      <section class="quick-board" aria-live="polite">
+      <section id="quickBoard" class="quick-board" aria-live="polite">
         <div class="quick-board-top">
           <span class="quick-board-label">TOTAL SCORE</span>
           <span id="quickInningsStatus" class="quick-status-pill">LIVE INNINGS</span>
@@ -98,6 +98,11 @@
           <div><span>WICKETS</span><strong id="quickWickets">0</strong></div>
           <div><span>EXTRAS</span><strong id="quickExtras">0</strong></div>
           <div><span>LEGAL BALLS</span><strong id="quickLegalBalls">0</strong></div>
+        </div>
+        <div id="quickBoardCelebration" class="quick-board-celebration" aria-hidden="true">
+          <span id="quickCelebrationKicker" class="quick-celebration-kicker"></span>
+          <strong id="quickCelebrationTitle" class="quick-celebration-title"></strong>
+          <span id="quickCelebrationDetail" class="quick-celebration-detail"></span>
         </div>
         <p id="quickCompletionMessage" class="quick-completion-message hidden"></p>
       </section>
@@ -218,6 +223,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-mobile-match-review"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-score-celebrations"></script>
 </body>
 </html>

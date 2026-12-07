@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createQuickInnings, endInnings, getChaseProgress, getDeliveryDisplayNotation, getInningsSummary,
-  getMatchResult, groupOvers, recordDelivery, undoLastDelivery
+  getMatchResult, getScoreCelebrationEvents, groupOvers, recordDelivery, undoLastDelivery
 } from "../js/quick-score-engine.js";
 
 test("creates validated innings and supports an optional chase target", () => {
@@ -279,4 +279,64 @@ test("three-player side can chase the target with its last batter unbeaten", () 
   chase = recordDelivery(chase, "run", 1);
   assert.equal(chase.completed, true);
   assert.equal(getMatchResult({playersPerSide:3,innings1:first,innings2:chase,target:5}), "Chasing side won with the last batter unbeaten");
+});
+
+test("score celebrations trigger for fours, sixes and wickets", () => {
+  let innings = createQuickInnings(11, 3);
+  let next = recordDelivery(innings, "run", 4);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["four"]);
+
+  innings = next;
+  next = recordDelivery(innings, "run", 6);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["six"]);
+
+  innings = next;
+  next = recordDelivery(innings, "wicket");
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["wicket"]);
+});
+
+test("score celebrations show a wicket for wide plus wicket and no-ball plus wicket", () => {
+  let innings = createQuickInnings(11, 2);
+  let next = recordDelivery(innings, "wide", 0, { wicket: true });
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["wicket"]);
+
+  innings = createQuickInnings(11, 2);
+  next = recordDelivery(innings, "no-ball", 0, { wicket: true });
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["wicket"]);
+});
+
+test("over celebration triggers only after six legal balls, not wides or no-balls", () => {
+  let innings = createQuickInnings(11, 2);
+  for (let ball = 0; ball < 5; ball += 1) {
+    const next = recordDelivery(innings, "run", 1);
+    assert.deepEqual(getScoreCelebrationEvents(innings, next), []);
+    innings = next;
+  }
+  let next = recordDelivery(innings, "wide", 0);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), []);
+  innings = next;
+  next = recordDelivery(innings, "run", 1);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["over"]);
+});
+
+test("a boundary or wicket on the sixth legal ball queues its event before over complete", () => {
+  let innings = createQuickInnings(11, 2);
+  for (let ball = 0; ball < 5; ball += 1) innings = recordDelivery(innings, "run", 0);
+  let next = recordDelivery(innings, "run", 4);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["four", "over"]);
+
+  innings = createQuickInnings(11, 2);
+  for (let ball = 0; ball < 5; ball += 1) innings = recordDelivery(innings, "run", 0);
+  next = recordDelivery(innings, "wicket");
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["wicket", "over"]);
+});
+
+test("a six from the bat on a no-ball celebrates six but a wide run does not celebrate a boundary", () => {
+  let innings = createQuickInnings(11, 2);
+  let next = recordDelivery(innings, "no-ball", 6);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), ["six"]);
+
+  innings = createQuickInnings(11, 2);
+  next = recordDelivery(innings, "wide", 4);
+  assert.deepEqual(getScoreCelebrationEvents(innings, next), []);
 });
