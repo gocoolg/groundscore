@@ -184,6 +184,27 @@ test("calculates results for chase wins, first innings wins and ties", () => {
   assert.equal(getMatchResult({ innings1:first, innings2:tie, target:5, playersPerSide:11 }), "Match tied");
 });
 
+test("uses singular run wording for a one-run win and plural for larger margins", () => {
+  let first = createQuickInnings(11, 2);
+  first = recordDelivery(first, "run", 4);
+  first = recordDelivery(first, "run", 2);
+  first = endInnings(first);
+
+  let oneRunChase = createQuickInnings(11, 2, 7);
+  oneRunChase = recordDelivery(oneRunChase, "run", 6);
+  assert.equal(
+    getMatchResult({ innings1: first, innings2: oneRunChase, target: 7, playersPerSide: 11 }),
+    "First innings side won by 1 run"
+  );
+
+  let twoRunChase = createQuickInnings(11, 2, 8);
+  twoRunChase = recordDelivery(twoRunChase, "run", 6);
+  assert.equal(
+    getMatchResult({ innings1: first, innings2: twoRunChase, target: 8, playersPerSide: 11 }),
+    "First innings side won by 2 runs"
+  );
+});
+
 test("undo removes the last delivery and recalculates innings completion", () => {
   let innings = createQuickInnings(11, 1);
   for (let i = 0; i < 6; i++) innings = recordDelivery(innings, "run", 1);

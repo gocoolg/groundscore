@@ -239,7 +239,7 @@ function renderQuickMatchCard(value, isLocal = false) {
   } else if (value.status === "innings_break" && first) {
     progressText = "Target " + (first.totalRuns + 1) + " · Ready for second innings";
   } else if (value.status === "completed") {
-    progressText = value.result || "Match completed";
+    progressText = getMatchResult(value) || value.result || "Match completed";
   }
   const date = value.createdAt ? new Date(value.createdAt).toLocaleString() : "";
   const firstScore = first ? first.totalRuns + "/" + first.wickets + " (" + first.oversDisplay + ")" : "—";
@@ -442,7 +442,7 @@ function startAnotherMatch() {
 }
 function getResultMessage() {
   if (!match || !match.innings2 || match.status !== "completed") return "";
-  return match.result || getMatchResult(match) || "Match completed.";
+  return getMatchResult(match) || match.result || "Match completed.";
 }
 
 function renderOverCards(inningsData, isCurrent) {
@@ -467,24 +467,52 @@ function renderOverCards(inningsData, isCurrent) {
   }).join("");
 }
 function renderMatchHistory(target) {
-  if (!match) { target.innerHTML = '<div class="quick-empty">Your innings scorecards will appear here.</div>'; return; }
-  const rows = [{ number: 1, data: match.innings1, label: "1st innings" }, { number: 2, data: match.innings2, label: "2nd innings" }].filter(row => row.data);
+  if (!match) {
+    target.innerHTML = '<div class="quick-empty">Your innings scorecards will appear here.</div>';
+    return;
+  }
+  const rows = [
+    { number: 1, data: match.innings1, label: "1st innings" },
+    { number: 2, data: match.innings2, label: "2nd innings" }
+  ].filter(row => row.data);
+
   target.innerHTML = rows.map(row => {
     const summary = getInningsSummary(row.data);
     const status = row.data.completed ? "COMPLETE" : "LIVE";
     const targetLabel = row.number === 2 && match.target ? " · Target " + match.target : "";
-    return '<article class="quick-innings-card"><div class="quick-innings-card-head">' +
-      '<div><span class="quick-innings-label">' + row.label.toUpperCase() + ' · ' + status + '</span><strong>' +
-      summary.totalRuns + '/' + summary.wickets + '</strong></div><span class="quick-innings-meta">' +
-      summary.oversDisplay + ' / ' + match.overs + ' ov' + targetLabel + '</span></div>' +
-      '<div class="quick-innings-over-list">' + renderOverCards(row.data, match.currentInnings === row.number) + '</div></article>';
+    const isCurrent = match.currentInnings === row.number && match.status !== "completed";
+    const openAttribute = isCurrent ? " open" : "";
+    return '<details class="quick-innings-card"' + openAttribute + '>' +
+      '<summary class="quick-innings-card-summary">' +
+        '<div class="quick-innings-card-main">' +
+          '<span class="quick-innings-label">' + row.label.toUpperCase() + ' · ' + status + '</span>' +
+          '<strong>' + summary.totalRuns + '/' + summary.wickets + '</strong>' +
+        '</div>' +
+        '<div class="quick-innings-card-side">' +
+          '<span class="quick-innings-meta">' + summary.oversDisplay + ' / ' + match.overs + ' ov' + targetLabel + '</span>' +
+          '<span class="quick-innings-expand" aria-hidden="true"></span>' +
+        '</div>' +
+      '</summary>' +
+      '<div class="quick-innings-over-list">' +
+        renderOverCards(row.data, isCurrent && !row.data.completed) +
+      '</div>' +
+    '</details>';
   }).join("");
 }
+
 function renderChase() {
-  const isChasing = match.currentInnings === 2 && match.target !== null;
+  const matchComplete = match.status === "completed";
+  const isChasing = match.currentInnings === 2 && match.target !== null && !matchComplete;
   $("quickChasePanel").classList.toggle("hidden", !isChasing);
-  $("quickMatchResultPanel").classList.toggle("hidden", match.status !== "completed");
-  $("quickMatchResultText").textContent = getResultMessage();
+  $("quickMatchResultPanel").classList.toggle("hidden", !matchComplete);
+  if (matchComplete) {
+    $("quickMatchResultText").textContent = getResultMessage();
+    const first = getInningsSummary(match.innings1);
+    const second = getInningsSummary(match.innings2);
+    $("quickResultFirstScore").textContent = first.totalRuns + "/" + first.wickets;
+    $("quickResultSecondScore").textContent = second.totalRuns + "/" + second.wickets;
+    return;
+  }
   if (!isChasing) return;
   const progress = getChaseProgress(innings, match.target);
   $("quickTargetScore").textContent = String(progress.target);
@@ -502,8 +530,8 @@ function renderFullscreen(summary) {
   $("quickFullscreenLegalBalls").textContent = String(summary.legalBalls);
   $("quickFullscreenStatus").textContent = match.status === "completed" ? "MATCH COMPLETE" : (match.currentInnings === 1 ? "1ST INNINGS" : "2ND INNINGS");
   $("quickFullscreenStatus").classList.toggle("is-complete", match.status === "completed");
-  $("quickFullscreenChase").classList.toggle("hidden", match.currentInnings !== 2 || match.target === null);
-  if (match.currentInnings === 2 && match.target !== null) {
+  $("quickFullscreenChase").classList.toggle("hidden", match.currentInnings !== 2 || match.target === null || match.status === "completed");
+  if (match.currentInnings === 2 && match.target !== null && match.status !== "completed") {
     const p = getChaseProgress(innings, match.target);
     $("quickFullscreenChaseText").textContent = "Target " + p.target + " · " + p.runsRequired + " runs required · " + p.ballsRemaining + " balls remaining";
   }
@@ -512,7 +540,7 @@ function renderFullscreen(summary) {
   $("quickFullscreenCompletion").textContent = match.status === "completed" ? getResultMessage() :
     match.currentInnings === 1 ? "First innings complete · target " + (summary.totalRuns + 1) : "Innings complete.";
   renderMatchHistory($("quickFullscreenOverList"));
-  $("quickFullscreenFooterSummary").textContent = match.matchNumber ? "Match #" + match.matchNumber + " · " + (match.result || "Live scorecard") : "Quick match scorecard";
+  $("quickFullscreenFooterSummary").textContent = match.matchNumber ? "Match #" + match.matchNumber + " · " + (match.status === "completed" ? getResultMessage() : "Live scorecard") : "Quick match scorecard";
 }
 function render() {
   if (!match || !innings) {
@@ -521,6 +549,8 @@ function render() {
   }
   $("quickMatchesView").classList.add("hidden"); $("quickSetupView").classList.add("hidden"); $("quickScoreView").classList.remove("hidden");
   $("quickScoreView").classList.toggle("quick-viewer-mode", spectatorMode);
+  $("quickScoreView").classList.toggle("is-match-complete", match.status === "completed");
+  $("quickScoreView").classList.toggle("is-innings-ended", innings.completed);
   const summary = getInningsSummary(innings);
   $("quickMatchNumber").textContent = match.matchNumber ? "MATCH #" + match.matchNumber : "MATCH NOT SYNCED";
   $("quickSetupSummary").textContent = match.playersPerSide + " players per side · " + match.overs + " overs · " + (match.currentInnings === 1 ? "1st innings" : "2nd innings");
@@ -540,7 +570,7 @@ function render() {
   $("quickInningsStatus").textContent = match.status === "completed" ? "MATCH COMPLETE" : innings.completed ? "INNINGS COMPLETE" : "LIVE INNINGS";
   $("quickInningsStatus").classList.toggle("is-complete", innings.completed || match.status === "completed");
   if (match.status === "completed") {
-    $("quickCompletionMessage").textContent = getResultMessage(); $("quickCompletionMessage").classList.remove("hidden");
+    $("quickCompletionMessage").classList.add("hidden");
   } else if (innings.completed) {
     $("quickCompletionMessage").textContent = match.currentInnings === 1 ? "First innings complete. Target to chase: " + (summary.totalRuns + 1) + "." : "Second innings complete.";
     $("quickCompletionMessage").classList.remove("hidden");

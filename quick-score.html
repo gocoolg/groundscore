@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-two-row-keypad">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-mobile-match-review">
 </head>
 <body>
   <header class="topbar">
@@ -111,8 +111,14 @@
         </div>
       </section>
       <section id="quickMatchResultPanel" class="quick-match-result hidden" aria-live="polite">
-        <span class="eyebrow">MATCH RESULT</span>
-        <strong id="quickMatchResultText"></strong>
+        <div class="quick-match-result-heading">
+          <span class="eyebrow">FINAL RESULT</span>
+          <strong id="quickMatchResultText"></strong>
+        </div>
+        <div class="quick-result-innings">
+          <div><span>1ST INNINGS</span><strong id="quickResultFirstScore">—</strong></div>
+          <div><span>2ND INNINGS</span><strong id="quickResultSecondScore">—</strong></div>
+        </div>
       </section>
 
       <section id="quickScoringControls" class="quick-scoring-controls">
@@ -150,7 +156,7 @@
         <p id="quickScoreError" class="form-error" role="alert"></p>
       </section>
 
-      <section class="quick-overs-section">
+      <section class="quick-overs-section quick-overs-duplicate">
         <div class="quick-section-heading">
           <div><span class="eyebrow">CURRENT INNINGS</span><h2>Over-by-over sheet</h2></div>
           <span id="quickOverCount" class="quick-over-count">0 overs</span>
@@ -212,6 +218,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-two-row-keypad"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-mobile-match-review"></script>
 </body>
 </html>

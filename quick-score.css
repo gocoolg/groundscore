@@ -312,3 +312,108 @@ body.quick-scorecard-open{overflow:hidden}
     padding:7px 3px;
   }
 }
+
+/* Mobile scorecard: compact live scoring and focused completed-match review */
+.quick-match-result{
+  padding:14px;
+  display:grid;
+  gap:12px;
+}
+.quick-match-result.hidden{display:none!important}
+.quick-match-result-heading{display:grid;gap:5px}
+.quick-match-result-heading .eyebrow{margin:0}
+.quick-match-result-heading>strong{font-size:clamp(17px,4.5vw,22px);line-height:1.25;color:#086b4c}
+.quick-result-innings{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  padding-top:10px;
+  border-top:1px solid #b9dfc7;
+}
+.quick-result-innings>div{display:flex;flex-direction:column;gap:4px}
+.quick-result-innings span{font-size:8px;letter-spacing:.9px;font-weight:950;color:#64867c}
+.quick-result-innings strong{font-size:19px;font-variant-numeric:tabular-nums;color:#153d38}
+.quick-score-view.is-innings-ended .quick-scoring-controls>.quick-section-heading,
+.quick-score-view.is-innings-ended .quick-run-pad,
+.quick-score-view.is-innings-ended .quick-extras-heading,
+.quick-score-view.is-innings-ended .quick-delivery-type-pad,
+.quick-score-view.is-innings-ended #quickExtraSelection{
+  display:none!important;
+}
+.quick-score-view.is-match-complete .quick-scoring-controls #quickEndInningsBtn{display:none!important}
+.quick-score-view.is-match-complete .quick-scoring-controls .quick-action-row{
+  justify-content:flex-start;
+  margin-top:8px;
+}
+.quick-score-view.is-match-complete .quick-overs-duplicate{display:none!important}
+.quick-innings-card{
+  padding:0;
+  overflow:hidden;
+}
+.quick-innings-card-summary{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:13px 14px;
+  cursor:pointer;
+  list-style:none;
+}
+.quick-innings-card-summary::-webkit-details-marker{display:none}
+.quick-innings-card-summary::marker{content:""}
+.quick-innings-card-main{display:flex;flex-direction:column;gap:4px}
+.quick-innings-card-main strong{font-size:23px;color:#153d38;font-variant-numeric:tabular-nums}
+.quick-innings-card-side{display:flex;align-items:center;gap:10px}
+.quick-innings-card-side .quick-innings-meta{font-size:9px}
+.quick-innings-expand{
+  display:inline-flex;
+  width:8px;height:8px;
+  border-right:2px solid #78918a;
+  border-bottom:2px solid #78918a;
+  transform:rotate(45deg);
+  transition:transform .15s ease;
+  margin:0 3px 4px 0;
+}
+.quick-innings-card[open] .quick-innings-expand{
+  transform:rotate(225deg);
+  margin-bottom:-4px;
+}
+.quick-innings-over-list{
+  padding:0 10px 10px;
+}
+.quick-score-view.is-match-complete .quick-match-history{margin-top:18px}
+.quick-score-view.is-match-complete .quick-match-history>.quick-section-heading{margin:0 0 9px}
+.quick-score-view.is-match-complete .quick-match-history>.quick-section-heading h2{font-size:15px}
+.quick-score-view.is-match-complete .quick-scoring-controls{margin-top:12px}
+.quick-score-view.is-match-complete .quick-action-row .btn{min-width:0;flex:0 0 auto}
+@media(max-width:650px){
+  .quick-score-toolbar{gap:9px;margin-bottom:10px}
+  .quick-score-toolbar h1{font-size:21px}
+  .quick-board{padding:15px 14px;border-radius:15px}
+  .quick-board-score{padding:11px 0 10px}
+  .quick-board-score>strong{font-size:clamp(40px,11vw,54px)}
+  .quick-board-stats{padding-top:9px;gap:8px}
+  .quick-board-stats strong{font-size:15px}
+  .quick-chase-panel{margin-top:8px}
+  .quick-match-result{margin-top:9px;padding:12px}
+  .quick-result-innings strong{font-size:17px}
+  .quick-section-heading{margin-top:16px;margin-bottom:8px}
+  .quick-extras-heading{margin-top:11px}
+  .quick-action-row{margin-top:10px}
+  .quick-match-history{margin-top:18px}
+  .quick-match-history>.quick-section-heading{margin:0 0 8px}
+  .quick-innings-card-summary{padding:11px 12px}
+  .quick-innings-card-main strong{font-size:21px}
+  .quick-innings-over-list{padding:0 8px 8px}
+  .quick-over-card{padding:10px}
+  .quick-over-head{margin-bottom:7px}
+}
+@media(max-width:380px){
+  .quick-result-innings strong{font-size:16px}
+  .quick-innings-card-side{gap:7px}
+  .quick-innings-card-side .quick-innings-meta{font-size:8px}
+}
+@media print{
+  .quick-innings-card{break-inside:avoid}
+  .quick-innings-card:not([open]) .quick-innings-over-list{display:block!important}
+}

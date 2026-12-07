@@ -57,7 +57,8 @@ export function getMatchResult(match) {
     return "Chasing side won by " + wicketsRemaining + (wicketsRemaining === 1 ? " wicket" : " wickets");
   }
   if (second.totalRuns === first.totalRuns) return "Match tied";
-  return "First innings side won by " + (first.totalRuns - second.totalRuns) + " runs";
+  const runMargin = first.totalRuns - second.totalRuns;
+  return "First innings side won by " + runMargin + (runMargin === 1 ? " run" : " runs");
 }
 
 export function getDeliveryDisplayNotation(ball) {
