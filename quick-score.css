@@ -99,6 +99,7 @@
 }
 .quick-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .quick-toolbar-actions .btn{font-size:10px;min-height:36px;padding:8px 11px;white-space:nowrap}
+.quick-extras-pad{grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px}
 .quick-extra-key{min-height:65px;border:1px solid #dce7e4;text-align:center;align-items:center}
 .quick-extra-key strong{font-size:16px}
 .quick-extra-key small{font-size:9px}
