@@ -44,7 +44,7 @@ test("a one-player chase can reach the target and wins with the batter unbeaten"
     innings1: createQuickInnings(1, 2),
     innings2: chase,
     target: 5
-  }), "Chasing side won with the lone batter unbeaten");
+  }), "Chasing side won with the last batter unbeaten");
 });
 
 test("a one-player innings also ends on a wicket delivered with a wide or no-ball", () => {

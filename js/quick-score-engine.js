@@ -52,8 +52,8 @@ export function getMatchResult(match) {
   const target = Number(match.target || first.totalRuns + 1);
   if (second.totalRuns >= target) {
     const playersPerSide = Number(match.playersPerSide || match.innings2.playersPerSide || 11);
-    if (playersPerSide - second.wickets === 1) return "Chasing side won with the last batter unbeaten";
-    const wicketsRemaining = Math.max(0, playersPerSide - second.wickets);
+    if (second.wickets >= playersPerSide - 1) return "Chasing side won with the last batter unbeaten";
+    const wicketsRemaining = Math.max(0, playersPerSide - 1 - second.wickets);
     return "Chasing side won by " + wicketsRemaining + (wicketsRemaining === 1 ? " wicket" : " wickets");
   }
   if (second.totalRuns === first.totalRuns) return "Match tied";
