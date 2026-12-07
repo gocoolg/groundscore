@@ -550,3 +550,20 @@ body.quick-scorecard-open{overflow:hidden}
     visibility:visible;
   }
 }
+
+.quick-match-card-footer .quick-list-delete{
+  color:#a8323d;
+  border-color:#f0d6d8;
+  background:#fff8f8;
+}
+.quick-match-card-footer .quick-list-delete:hover{
+  background:#ffe9ea;
+  border-color:#e8b7bb;
+}
+.quick-match-card-footer .quick-list-delete:disabled{
+  opacity:.45;
+  cursor:wait;
+}
+@media(max-width:650px){
+  .quick-match-card-footer .quick-list-delete{flex:1}
+}

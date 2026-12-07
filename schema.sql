@@ -417,12 +417,17 @@ create table if not exists public.quick_matches (
   innings1 jsonb not null,
   innings2 jsonb,
   result text,
+  is_deleted boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists quick_matches_created_at_idx
   on public.quick_matches (created_at desc);
+
+create index if not exists quick_matches_visible_idx
+  on public.quick_matches (match_number desc)
+  where is_deleted = false;
 
 alter table public.quick_matches enable row level security;
 

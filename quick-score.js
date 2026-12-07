@@ -175,7 +175,7 @@ function mapDatabaseMatch(row) {
   return match;
 }
 async function fetchSharedMatch(id) {
-  const rows = await supabaseRequest("quick_matches?id=eq." + encodeURIComponent(id) + "&select=*", {
+  const rows = await supabaseRequest("quick_matches?id=eq." + encodeURIComponent(id) + "&is_deleted=eq.false&select=*", {
     method: "GET", headers: { Accept: "application/json" }
   });
   if (!Array.isArray(rows) || !rows.length) throw new Error("This shared match could not be found.");
@@ -257,7 +257,8 @@ function renderQuickMatchCard(value, isLocal = false) {
     '<div class="quick-match-progress">' + escapeHtml(progressText) + '</div>' +
     '<div class="quick-match-card-footer"><span>' + escapeHtml(value.playersPerSide + " players · " + value.overs + " overs · " + currentLabel) + '</span>' +
     '<div><button class="btn btn-secondary quick-list-open" data-open-match-id="' + escapeHtml(value.id) + '" type="button">' + (isLocal ? "Resume scoring" : "View scorecard") + '</button>' +
-    '<button class="btn btn-quiet quick-list-share" data-share-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button"' + (value.matchNumber ? "" : " disabled title=\"Save to database before sharing\"") + '>Share ↗</button></div></div>' +
+    '<button class="btn btn-quiet quick-list-share" data-share-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button"' + (value.matchNumber ? "" : " disabled title=\"Save to database before sharing\"") + '>Share ↗</button>' +
+    '<button class="btn btn-quiet quick-list-delete" data-delete-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button">Delete</button></div></div>' +
     '</article>';
 }
 
@@ -294,12 +295,62 @@ async function refreshQuickMatchList() {
   let values = [];
   let loadError = "";
   try {
-    const rows = await supabaseRequest("quick_matches?select=*&order=match_number.desc&limit=100");
+    const rows = await supabaseRequest("quick_matches?select=*&is_deleted=eq.false&order=match_number.desc&limit=100");
     values = (Array.isArray(rows) ? rows : []).map(mapDatabaseMatch);
   } catch (error) {
     loadError = error.message;
   }
   renderQuickMatchList(values, localMatch, loadError);
+}
+
+async function deleteQuickMatch(id, number) {
+  const displayName = number ? "Match #" + number : "this unsynced match";
+  const confirmed = window.confirm(
+    "Delete " + displayName + " from Quick Matches?\\n\\n" +
+    "It will disappear from the listing and its share link will stop working. " +
+    "The database keeps the scorecard for recovery."
+  );
+  if (!confirmed) return;
+
+  const localMatch = loadLocalMatch();
+  try {
+    if (localMatch?.id === id && !localMatch.matchNumber) {
+      localStorage.removeItem(STORAGE_KEY);
+    } else {
+      const rows = await supabaseRequest(
+        "quick_matches?id=eq." + encodeURIComponent(id) + "&is_deleted=eq.false",
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            is_deleted: true,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
+      if (!Array.isArray(rows) || !rows.length) {
+        throw new Error("This match was not found or has already been deleted.");
+      }
+      if (localMatch?.id === id) localStorage.removeItem(STORAGE_KEY);
+    }
+
+    if (match?.id === id) {
+      match = null;
+      innings = null;
+      spectatorMode = false;
+      history.replaceState({}, "", window.location.pathname);
+    }
+
+    await refreshQuickMatchList();
+    $("quickMatchesSummary").textContent = displayName + " deleted.";
+  } catch (error) {
+    $("quickMatchesSummary").textContent = "Could not delete " + displayName + ": " + error.message;
+    const button = document.querySelector('[data-delete-match-id="' + id + '"]');
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Delete";
+    }
+  }
 }
 
 async function openMatchFromList(id) {
@@ -753,5 +804,14 @@ $("quickMatchList").addEventListener("click", event => {
     return;
   }
   const shareButton = event.target.closest("[data-share-match-id]");
-  if (shareButton) shareListedMatch(shareButton.dataset.shareMatchId, shareButton.dataset.matchNumber);
+  if (shareButton) {
+    shareListedMatch(shareButton.dataset.shareMatchId, shareButton.dataset.matchNumber);
+    return;
+  }
+  const deleteButton = event.target.closest("[data-delete-match-id]");
+  if (deleteButton) {
+    deleteButton.disabled = true;
+    deleteButton.textContent = "Deleting…";
+    deleteQuickMatch(deleteButton.dataset.deleteMatchId, deleteButton.dataset.matchNumber);
+  }
 });
