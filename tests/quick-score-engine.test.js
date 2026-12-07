@@ -187,18 +187,19 @@ test("calculates results for chase wins, first innings wins and ties", () => {
 test("uses singular run wording for a one-run win and plural for larger margins", () => {
   let first = createQuickInnings(11, 2);
   first = recordDelivery(first, "run", 4);
-  first = recordDelivery(first, "run", 2);
+  first = recordDelivery(first, "run", 3);
   first = endInnings(first);
 
-  let oneRunChase = createQuickInnings(11, 2, 7);
+  let oneRunChase = createQuickInnings(11, 2, 8);
   oneRunChase = recordDelivery(oneRunChase, "run", 6);
   assert.equal(
-    getMatchResult({ innings1: first, innings2: oneRunChase, target: 7, playersPerSide: 11 }),
+    getMatchResult({ innings1: first, innings2: oneRunChase, target: 8, playersPerSide: 11 }),
     "First innings side won by 1 run"
   );
 
   let twoRunChase = createQuickInnings(11, 2, 8);
-  twoRunChase = recordDelivery(twoRunChase, "run", 6);
+  twoRunChase = recordDelivery(twoRunChase, "run", 4);
+  twoRunChase = recordDelivery(twoRunChase, "run", 1);
   assert.equal(
     getMatchResult({ innings1: first, innings2: twoRunChase, target: 8, playersPerSide: 11 }),
     "First innings side won by 2 runs"
