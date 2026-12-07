@@ -196,6 +196,8 @@ function showSetupView() {
   $("quickMatchesView").classList.add("hidden");
   $("quickSetupView").classList.remove("hidden");
   $("quickScoreView").classList.add("hidden");
+  $("quickFullscreenCard").classList.add("hidden");
+  document.body.classList.remove("quick-scorecard-open");
 }
 
 function matchStatusLabel(value) {
@@ -234,7 +236,7 @@ function renderQuickMatchCard(value, isLocal = false) {
     '<div class="quick-match-progress">' + escapeHtml(progressText) + '</div>' +
     '<div class="quick-match-card-footer"><span>' + escapeHtml(value.playersPerSide + " players · " + value.overs + " overs · " + currentLabel) + '</span>' +
     '<div><button class="btn btn-secondary quick-list-open" data-open-match-id="' + escapeHtml(value.id) + '" type="button">' + (isLocal ? "Resume scoring" : "View scorecard") + '</button>' +
-    '<button class="btn btn-quiet quick-list-share" data-share-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button">Share ↗</button></div></div>' +
+    '<button class="btn btn-quiet quick-list-share" data-share-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button"' + (value.matchNumber ? "" : " disabled title=\"Save to database before sharing\"") + '>Share ↗</button></div></div>' +
     '</article>';
 }
 
@@ -247,8 +249,10 @@ function renderQuickMatchList(values, localMatch = null, loadError = "") {
     seen.add(value.id);
     unique.push(value);
   }
-  if (localMatch && localMatch.id && !seen.has(localMatch.id)) {
-    unique.unshift(localMatch);
+  if (localMatch && localMatch.id) {
+    const existingIndex = unique.findIndex(value => value.id === localMatch.id);
+    if (existingIndex >= 0) unique[existingIndex] = localMatch;
+    else unique.unshift(localMatch);
     seen.add(localMatch.id);
   }
   $("quickMatchesSummary").textContent = unique.length + (unique.length === 1 ? " saved match" : " saved matches") +
@@ -412,8 +416,8 @@ function startAnotherMatch() {
   $("quickPlayersPerSide").value = String(players); $("quickOversLimit").value = String(overs);
   match = null; innings = null; spectatorMode = false; clearPendingExtra();
   history.replaceState({}, "", window.location.pathname);
-  $("quickScoreView").classList.add("hidden"); $("quickSetupView").classList.remove("hidden");
   $("quickShareMatchBtn").disabled = true; showScoreError(""); showSetupError("");
+  showSetupView();
 }
 function getResultMessage() {
   if (!match || !match.innings2 || match.status !== "completed") return "";
@@ -494,7 +498,7 @@ function render() {
     showMatchesView();
     return;
   }
-  $("quickSetupView").classList.add("hidden"); $("quickScoreView").classList.remove("hidden");
+  $("quickMatchesView").classList.add("hidden"); $("quickSetupView").classList.add("hidden"); $("quickScoreView").classList.remove("hidden");
   $("quickScoreView").classList.toggle("quick-viewer-mode", spectatorMode);
   const summary = getInningsSummary(innings);
   $("quickMatchNumber").textContent = match.matchNumber ? "MATCH #" + match.matchNumber : "MATCH NOT SYNCED";

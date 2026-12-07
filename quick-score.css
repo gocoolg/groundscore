@@ -232,3 +232,5 @@ body.quick-scorecard-open{overflow:hidden}
   .quick-match-card-footer>div{width:100%}
   .quick-match-card-footer .btn{flex:1}
 }
+
+.quick-match-card-footer .btn:disabled{opacity:.38;cursor:not-allowed}
