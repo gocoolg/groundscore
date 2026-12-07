@@ -357,11 +357,9 @@ function renderExtraSelection() {
   if (pendingExtraKind) {
     const name = pendingExtraKind === "no-ball" ? "NO BALL" : "WIDE";
     prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — TAP RUNS OR RECORD WICKET";
-    hint.textContent = "Selected: " + name; runHint.textContent = "Tap 0, 1, 2, 3, 4, 6 or Wicket";
-    $("quickRecordExtraWicketBtn").disabled = false;
+    hint.textContent = "Selected: " + name; runHint.textContent = "Tap a run or choose Wicket below";
   } else {
-    prompt.classList.add("hidden"); hint.textContent = "Then tap the runs above"; runHint.textContent = "Tap the result of the ball";
-    $("quickRecordExtraWicketBtn").disabled = true;
+    prompt.classList.add("hidden"); hint.textContent = "Choose a delivery type"; runHint.textContent = "Tap a run or choose Wide, No Ball or Wicket";
   }
 }
 
@@ -554,7 +552,7 @@ function render() {
     match.currentInnings === 1 && innings.completed ? "Start second innings →" :
     match.currentInnings === 1 ? "End first innings →" : "End second innings →";
   $("quickUndoBtn").disabled = spectatorMode || innings.balls.length === 0;
-  document.querySelectorAll(".quick-score-key, .quick-extra-key, #quickCancelExtraBtn, #quickRecordExtraWicketBtn").forEach(button => { button.disabled = spectatorMode || innings.completed; });
+  document.querySelectorAll(".quick-score-key, .quick-extra-key, #quickCancelExtraBtn").forEach(button => { button.disabled = spectatorMode || innings.completed; });
   $("quickScoringControls").classList.toggle("hidden", spectatorMode);
   $("quickOverList").innerHTML = renderOverCards(innings, !innings.completed);
   renderChase();
@@ -607,24 +605,21 @@ async function initialize() {
 
 $("quickSetupForm").addEventListener("submit", startNewMatch);
 $("quickRunPad").addEventListener("click", event => {
-  const button = event.target.closest("button[data-kind]");
+  const button = event.target.closest("button[data-kind='run']");
   if (!button || button.disabled) return;
-  const kind = button.dataset.kind, runs = button.dataset.runs === undefined ? 0 : Number(button.dataset.runs);
-  if (kind === "wicket") {
+  const runs = Number(button.dataset.runs);
+  addDelivery(pendingExtraKind || "run", runs);
+});
+document.querySelector(".quick-extras-pad").addEventListener("click", event => {
+  const wicketButton = event.target.closest("button[data-kind='wicket']");
+  if (wicketButton && !wicketButton.disabled) {
     if (pendingExtraKind) addDelivery(pendingExtraKind, 0, { wicket: true });
     else addDelivery("wicket", 0);
     return;
   }
-  addDelivery(pendingExtraKind || "run", runs);
-});
-document.querySelector(".quick-extras-pad").addEventListener("click", event => {
-  const button = event.target.closest("button[data-extra]");
-  if (!button || button.disabled) return;
-  setPendingExtra(button.dataset.extra);
-});
-$("quickRecordExtraWicketBtn").addEventListener("click", () => {
-  if (!pendingExtraKind || !innings || innings.completed || spectatorMode) return;
-  addDelivery(pendingExtraKind, 0, { wicket: true });
+  const extraButton = event.target.closest("button[data-extra]");
+  if (!extraButton || extraButton.disabled) return;
+  setPendingExtra(extraButton.dataset.extra);
 });
 $("quickCancelExtraBtn").addEventListener("click", clearPendingExtra);
 $("quickUndoBtn").addEventListener("click", undoDelivery);

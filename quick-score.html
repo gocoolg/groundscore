@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-single-player">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-two-row-keypad">
 </head>
 <body>
   <header class="topbar">
@@ -127,23 +127,20 @@
           <button type="button" class="quick-score-key" data-kind="run" data-runs="3"><strong>3</strong><small>RUNS</small></button>
           <button type="button" class="quick-score-key quick-four" data-kind="run" data-runs="4"><strong>4</strong><small>FOUR</small></button>
           <button type="button" class="quick-score-key quick-six" data-kind="run" data-runs="6"><strong>6</strong><small>SIX</small></button>
-          <button type="button" class="quick-score-key quick-wicket" data-kind="wicket"><strong>W</strong><small>WICKET</small></button>
         </div>
 
         <div class="quick-section-heading quick-extras-heading">
-          <div><span class="eyebrow">EXTRAS</span><h2>Choose delivery type</h2></div>
-          <span class="quick-tap-hint">Then tap the runs above</span>
+          <div><span class="eyebrow">DELIVERY TYPE</span><h2>Wide, No Ball or Wicket</h2></div>
+          <span class="quick-tap-hint">Choose one option</span>
         </div>
-        <div class="quick-extras-pad">
+        <div class="quick-extras-pad quick-delivery-type-pad">
           <button type="button" class="quick-extra-key" data-extra="wide" aria-pressed="false"><strong>Wide</strong><small>Not a legal ball</small></button>
           <button type="button" class="quick-extra-key" data-extra="no-ball" aria-pressed="false"><strong>No Ball</strong><small>Not a legal ball</small></button>
+          <button type="button" class="quick-extra-key quick-extra-wicket-key" data-kind="wicket"><strong>Wicket</strong><small>W</small></button>
         </div>
         <div id="quickExtraSelection" class="quick-extra-selection hidden" aria-live="polite">
-          <span id="quickExtraSelectionLabel">NO BALL SELECTED — TAP RUNS OR RECORD WICKET</span>
-          <div class="quick-extra-selection-actions">
-            <button id="quickRecordExtraWicketBtn" type="button" class="quick-extra-wicket-btn" disabled>Wicket (W)</button>
-            <button id="quickCancelExtraBtn" type="button" class="quick-cancel-extra">Cancel</button>
-          </div>
+          <span id="quickExtraSelectionLabel">NO BALL SELECTED — TAP RUNS OR WICKET</span>
+          <button id="quickCancelExtraBtn" type="button" class="quick-cancel-extra">Cancel</button>
         </div>
 
         <div class="quick-action-row">
@@ -215,6 +212,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-single-player"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-two-row-keypad"></script>
 </body>
 </html>
