@@ -30,8 +30,12 @@ function normalizeInnings(value, players, overs, target = null) {
       if (ball?.isWicket === true && ball.kind === "no-ball") return { ...ball, notation: "NB+W" };
       return ball;
     }) : [],
-    completed: Boolean(value.completed),
-    completionReason: value.completionReason || null
+    completed: Boolean(value.completed) &&
+      !(value.completionReason === "all-out" &&
+        (Array.isArray(value.balls) ? value.balls.filter(ball => ball.kind === "wicket" || ball.isWicket === true).length : 0) < Number(value.playersPerSide || players)),
+    completionReason: value.completionReason === "all-out" &&
+      (Array.isArray(value.balls) ? value.balls.filter(ball => ball.kind === "wicket" || ball.isWicket === true).length : 0) < Number(value.playersPerSide || players)
+      ? null : (value.completionReason || null)
   };
 }
 
@@ -43,6 +47,12 @@ function loadLocalMatch() {
       if (saved?.version === 2 && saved.innings1) {
         saved.innings1 = normalizeInnings(saved.innings1, saved.playersPerSide, saved.overs);
         saved.innings2 = normalizeInnings(saved.innings2, saved.playersPerSide, saved.overs, saved.target);
+        if (saved.currentInnings === 1 && saved.status === "innings_break" && !saved.innings1.completed) {
+          saved.status = "innings1";
+        } else if (saved.currentInnings === 2 && saved.status === "completed" && saved.innings2 && !saved.innings2.completed) {
+          saved.status = "innings2";
+          saved.result = null;
+        }
         return saved;
       }
     }
@@ -156,6 +166,13 @@ function mapDatabaseMatch(row) {
     innings2: normalizeInnings(row.innings2, players, overs, target),
     result: row.result || null, createdAt: row.created_at, updatedAt: row.updated_at
   };
+  if (match.currentInnings === 1 && match.status === "innings_break" && !match.innings1.completed) {
+    match.status = "innings1";
+  } else if (match.currentInnings === 2 && match.status === "completed" && match.innings2 && !match.innings2.completed) {
+    match.status = "innings2";
+    match.result = null;
+  }
+  return match;
 }
 async function fetchSharedMatch(id) {
   const rows = await supabaseRequest("quick_matches?id=eq." + encodeURIComponent(id) + "&select=*", {

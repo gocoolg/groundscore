@@ -156,6 +156,10 @@ test("second innings completes when all out or overs expire", () => {
   let allOut = createQuickInnings(3, 5, 50);
   allOut = recordDelivery(allOut, "wicket");
   allOut = recordDelivery(allOut, "wicket");
+  assert.equal(allOut.completed, false, "the last batter can continue alone");
+  allOut = recordDelivery(allOut, "run", 2);
+  assert.equal(allOut.completed, false);
+  allOut = recordDelivery(allOut, "wicket");
   assert.equal(allOut.completionReason, "all-out");
   let overs = createQuickInnings(11, 1, 50);
   for (let i = 0; i < 6; i++) overs = recordDelivery(overs, "run", 0);
@@ -202,6 +206,8 @@ test("undo after a combined wide/no-ball wicket removes the wicket and penalty t
 test("combined extra wickets can end the innings when the side is all out", () => {
   let innings = createQuickInnings(2, 5);
   innings = recordDelivery(innings, "wide", 0, { wicket: true });
+  assert.equal(innings.completed, false, "one remaining player can continue alone");
+  innings = recordDelivery(innings, "no-ball", 0, { wicket: true });
   assert.equal(innings.completed, true);
   assert.equal(innings.completionReason, "all-out");
   assert.equal(getInningsSummary(innings).legalBalls, 0);
@@ -223,4 +229,32 @@ test("combined wicket deliveries always display wicket notation even when saved 
   assert.equal(getDeliveryDisplayNotation({kind:"no-ball",notation:"NB+0",isWicket:true}), "NB+W");
   assert.equal(getDeliveryDisplayNotation({kind:"wide",notation:"WD+4",isWicket:false}), "WD+4");
   assert.equal(getDeliveryDisplayNotation({kind:"wicket",notation:"W",isWicket:true}), "W");
+});
+
+test("three-player side can continue scoring after two wickets have fallen", () => {
+  let innings = createQuickInnings(3, 2);
+  innings = recordDelivery(innings, "wicket");
+  innings = recordDelivery(innings, "wicket");
+  assert.equal(getInningsSummary(innings).wickets, 2);
+  assert.equal(innings.completed, false);
+  innings = recordDelivery(innings, "run", 4);
+  assert.equal(getInningsSummary(innings).totalRuns, 4);
+  assert.equal(innings.completed, false);
+  innings = recordDelivery(innings, "wicket");
+  assert.equal(innings.completed, true);
+  assert.equal(innings.completionReason, "all-out");
+});
+
+test("three-player side can chase the target with its last batter unbeaten", () => {
+  let first = createQuickInnings(3, 2);
+  first = recordDelivery(first, "run", 4);
+  first = endInnings(first);
+  let chase = createQuickInnings(3, 2, 5);
+  chase = recordDelivery(chase, "wicket");
+  chase = recordDelivery(chase, "wicket");
+  assert.equal(chase.completed, false);
+  chase = recordDelivery(chase, "run", 4);
+  chase = recordDelivery(chase, "run", 1);
+  assert.equal(chase.completed, true);
+  assert.equal(getMatchResult({playersPerSide:3,innings1:first,innings2:chase,target:5}), "Chasing side won with the last batter unbeaten");
 });

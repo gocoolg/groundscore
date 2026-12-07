@@ -52,8 +52,8 @@ export function getMatchResult(match) {
   const target = Number(match.target || first.totalRuns + 1);
   if (second.totalRuns >= target) {
     const playersPerSide = Number(match.playersPerSide || match.innings2.playersPerSide || 11);
-    if (playersPerSide === 1) return "Chasing side won with the lone batter unbeaten";
-    const wicketsRemaining = Math.max(0, playersPerSide - 1 - second.wickets);
+    if (playersPerSide - second.wickets === 1) return "Chasing side won with the last batter unbeaten";
+    const wicketsRemaining = Math.max(0, playersPerSide - second.wickets);
     return "Chasing side won by " + wicketsRemaining + (wicketsRemaining === 1 ? " wicket" : " wickets");
   }
   if (second.totalRuns === first.totalRuns) return "Match tied";
@@ -109,7 +109,7 @@ export function recordDelivery(innings, kind, runs = 0, options = {}) {
   const summary = getInningsSummary(next);
   if (next.target && summary.totalRuns >= Number(next.target)) {
     next.completed = true; next.completionReason = "target-reached";
-  } else if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
+  } else if (summary.wickets >= Number(innings.playersPerSide)) {
     next.completed = true; next.completionReason = "all-out";
   } else if (summary.legalBalls >= summary.maxLegalBalls) {
     next.completed = true; next.completionReason = "overs-complete";
@@ -128,7 +128,7 @@ export function undoLastDelivery(innings) {
   const summary = getInningsSummary(next);
   if (next.target && summary.totalRuns >= Number(next.target)) {
     next.completed = true; next.completionReason = "target-reached";
-  } else if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
+  } else if (summary.wickets >= Number(innings.playersPerSide)) {
     next.completed = true; next.completionReason = "all-out";
   } else if (summary.legalBalls >= summary.maxLegalBalls) {
     next.completed = true; next.completionReason = "overs-complete";
