@@ -66,6 +66,13 @@ GroundScore is a mobile-first cricket scoring and tournament platform for local 
 - Soft undo: a delivery is voided rather than physically deleted.
 - Team and batter milestone celebrations.
 
+### Quick Score
+- Open the standalone **Quick Score** page directly from the homepage or at `/quick-score.html`.
+- Set the number of players per side and the innings over limit, then start scoring immediately without creating a tournament or entering team and player names.
+- Record runs, wickets, wides, no-balls, byes and leg-byes with one tap. Wides and no-balls count as one penalty run and do not use a legal ball.
+- Review every over in the innings with ball notation, over totals, wickets and extras. Undo the last delivery, end an innings manually or print the score sheet.
+- The active quick sheet is automatically saved in the same browser using local storage. It is separate from tournament matches and is not synced to Supabase.
+
 ### Spectator sharing
 - Copy a direct link to an individual match.
 - Spectators can open the match without installing an app or creating an account.

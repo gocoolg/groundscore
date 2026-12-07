@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#082f2e">
+  <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
+  <title>Quick Score — GroundScore</title>
+  <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-quick-score">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-lockup quick-brand" href="./" aria-label="GroundScore home">
+      <span class="brand-ball">G</span>
+      <span><strong>GroundScore</strong><small>THE GAME, IN YOUR HANDS</small></span>
+    </a>
+    <div class="topbar-actions">
+      <a class="btn btn-outline-light quick-home-link" href="./">← Main app</a>
+    </div>
+  </header>
+
+  <main class="app-shell quick-shell">
+    <section id="quickSetupView" class="quick-setup-view">
+      <div class="quick-page-intro">
+        <span class="eyebrow">NO TOURNAMENT SETUP NEEDED</span>
+        <h1>Quick <em>Score.</em></h1>
+        <p>Start an innings in seconds. Tap each delivery and keep the complete over-by-over score sheet in one place.</p>
+      </div>
+
+      <form id="quickSetupForm" class="card quick-setup-card">
+        <div class="eyebrow">START A NEW INNINGS</div>
+        <h2>Set up your innings</h2>
+        <div class="quick-setup-fields">
+          <label for="quickPlayersPerSide">Players per side
+            <input id="quickPlayersPerSide" name="playersPerSide" type="number" min="2" max="15" value="11" required>
+            <small>All out when one player remains</small>
+          </label>
+          <label for="quickOversLimit">Number of overs
+            <input id="quickOversLimit" name="overs" type="number" min="1" max="50" value="10" required>
+            <small>Maximum overs in this innings</small>
+          </label>
+        </div>
+        <p id="quickSetupError" class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-wide" type="submit">Start scoring →</button>
+      </form>
+      <p class="quick-local-note"><span aria-hidden="true">●</span> Your score sheet saves automatically in this browser.</p>
+    </section>
+
+    <section id="quickScoreView" class="quick-score-view hidden">
+      <div class="quick-score-toolbar">
+        <div>
+          <span class="eyebrow">QUICK SCORE SHEET</span>
+          <h1>Innings scorecard</h1>
+          <p id="quickSetupSummary" class="muted"></p>
+        </div>
+        <button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New sheet</button>
+      </div>
+
+      <section class="quick-board" aria-live="polite">
+        <div class="quick-board-top">
+          <span class="quick-board-label">TOTAL SCORE</span>
+          <span id="quickInningsStatus" class="quick-status-pill">LIVE INNINGS</span>
+        </div>
+        <div class="quick-board-score">
+          <strong id="quickScoreText">0/0</strong>
+          <div class="quick-board-detail">
+            <span id="quickOversText">0.0 / 10 OVERS</span>
+            <span id="quickRunRate">CRR 0.00</span>
+          </div>
+        </div>
+        <div class="quick-board-stats">
+          <div><span>WICKETS</span><strong id="quickWickets">0</strong></div>
+          <div><span>EXTRAS</span><strong id="quickExtras">0</strong></div>
+          <div><span>LEGAL BALLS</span><strong id="quickLegalBalls">0</strong></div>
+        </div>
+        <p id="quickCompletionMessage" class="quick-completion-message hidden"></p>
+      </section>
+
+      <section class="quick-scoring-controls">
+        <div class="quick-section-heading">
+          <div><span class="eyebrow">ONE-TAP SCORING</span><h2>Record a delivery</h2></div>
+          <span class="quick-tap-hint">Tap the result of the ball</span>
+        </div>
+        <div id="quickRunPad" class="quick-run-pad">
+          <button type="button" class="quick-score-key" data-kind="run" data-runs="0"><strong>0</strong><small>DOT</small></button>
+          <button type="button" class="quick-score-key" data-kind="run" data-runs="1"><strong>1</strong><small>RUN</small></button>
+          <button type="button" class="quick-score-key" data-kind="run" data-runs="2"><strong>2</strong><small>RUNS</small></button>
+          <button type="button" class="quick-score-key" data-kind="run" data-runs="3"><strong>3</strong><small>RUNS</small></button>
+          <button type="button" class="quick-score-key quick-four" data-kind="run" data-runs="4"><strong>4</strong><small>FOUR</small></button>
+          <button type="button" class="quick-score-key quick-six" data-kind="run" data-runs="6"><strong>6</strong><small>SIX</small></button>
+          <button type="button" class="quick-score-key quick-wicket" data-kind="wicket"><strong>W</strong><small>WICKET</small></button>
+        </div>
+
+        <div class="quick-section-heading quick-extras-heading">
+          <div><span class="eyebrow">EXTRAS</span><h2>Record an extra</h2></div>
+          <span class="quick-tap-hint">One run per tap</span>
+        </div>
+        <div class="quick-extras-pad">
+          <button type="button" class="quick-extra-key" data-kind="wide"><strong>WD +1</strong><small>Wide · not a legal ball</small></button>
+          <button type="button" class="quick-extra-key" data-kind="no-ball"><strong>NB +1</strong><small>No-ball · not a legal ball</small></button>
+          <button type="button" class="quick-extra-key" data-kind="bye"><strong>B +1</strong><small>Bye · legal ball</small></button>
+          <button type="button" class="quick-extra-key" data-kind="leg-bye"><strong>LB +1</strong><small>Leg-bye · legal ball</small></button>
+        </div>
+
+        <div class="quick-action-row">
+          <button id="quickUndoBtn" class="btn btn-quiet" type="button" disabled>↶ Undo last ball</button>
+          <button id="quickEndInningsBtn" class="btn btn-dark" type="button" disabled>End innings</button>
+        </div>
+        <p id="quickScoreError" class="form-error" role="alert"></p>
+      </section>
+
+      <section class="quick-overs-section">
+        <div class="quick-section-heading">
+          <div><span class="eyebrow">COMPLETE INNINGS</span><h2>Over-by-over sheet</h2></div>
+          <span id="quickOverCount" class="quick-over-count">0 overs</span>
+        </div>
+        <div id="quickOverList" class="quick-over-list">
+          <div class="quick-empty">Your overs will appear here as you score.</div>
+        </div>
+      </section>
+
+      <div class="quick-bottom-actions">
+        <button id="quickPrintBtn" class="btn btn-secondary" type="button">Print score sheet ↗</button>
+        <a class="btn btn-quiet" href="./">Back to GroundScore</a>
+      </div>
+      <p class="quick-local-note"><span aria-hidden="true">●</span> Automatically saved on this device. This quick sheet is separate from tournament matches.</p>
+    </section>
+  </main>
+  <script type="module" src="quick-score.js?v=gs-20261207-quick-score"></script>
+</body>
+</html>
