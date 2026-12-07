@@ -124,14 +124,19 @@ No frontend framework or build step is required for the static web app.
 ```text
 groundscore/
 ├── index.html
+├── quick-score.html
 ├── styles.css
+├── quick-score.css
 ├── app.js
+├── quick-score.js
 ├── config.js
 ├── schema.sql
 ├── js/
-│   └── scoring-engine.js
+│   ├── scoring-engine.js
+│   └── quick-score-engine.js
 ├── tests/
-│   └── scoring-engine.test.js
+│   ├── scoring-engine.test.js
+│   └── quick-score-engine.test.js
 ├── supabase/
 │   ├── add_coin_toss_columns.sql
 │   ├── migrations/

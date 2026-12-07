@@ -20,6 +20,8 @@ jobs:
         run: |
           node --check app.js
           node --check js/scoring-engine.js
+          node --check quick-score.js
+          node --check js/quick-score-engine.js
       - name: Run cricket scoring regression tests
         run: npm test
       - name: Check tournament deletion Edge Function types
