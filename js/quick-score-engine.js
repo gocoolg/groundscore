@@ -1,11 +1,11 @@
 const DELIVERY_INFO = {
-  run: { label: "RUN", legal: true, extras: 0 },
-  wicket: { label: "W", legal: true, extras: 0 },
-  wide: { label: "WD", legal: false, extras: 1 },
-  "no-ball": { label: "NB", legal: false, extras: 1 },
-  bye: { label: "B", legal: true, extras: 1 },
-  "leg-bye": { label: "LB", legal: true, extras: 1 }
+  run: { label: "", legal: true },
+  wicket: { label: "W", legal: true },
+  wide: { label: "WD", legal: false },
+  "no-ball": { label: "NB", legal: false }
 };
+
+const VALID_RUNS = [0, 1, 2, 3, 4, 6];
 
 export function createQuickInnings(playersPerSide, overs) {
   const players = Number(playersPerSide);
@@ -57,23 +57,42 @@ export function recordDelivery(innings, kind, runs = 0) {
   const info = DELIVERY_INFO[kind];
   if (!info) throw new Error("Choose a valid delivery type.");
 
-  let totalRuns = info.extras;
-  let extraRuns = info.extras;
+  const value = Number(runs);
+  if (!Number.isInteger(value) || !VALID_RUNS.includes(value)) {
+    throw new Error("Runs must be 0, 1, 2, 3, 4 or 6.");
+  }
+
+  let totalRuns = 0;
+  let extraRuns = 0;
+  let runsOffBat = 0;
+  let notation = "";
+
   if (kind === "run") {
-    const value = Number(runs);
-    if (!Number.isInteger(value) || ![0, 1, 2, 3, 4, 6].includes(value)) {
-      throw new Error("Runs must be 0, 1, 2, 3, 4 or 6.");
-    }
     totalRuns = value;
-    extraRuns = 0;
+    runsOffBat = value;
+    notation = String(value);
+  } else if (kind === "wicket") {
+    if (value !== 0) throw new Error("A wicket delivery cannot include runs in Quick Score.");
+    notation = "W";
+  } else if (kind === "wide") {
+    totalRuns = 1 + value;
+    extraRuns = totalRuns;
+    notation = "WD+" + value;
+  } else if (kind === "no-ball") {
+    totalRuns = 1 + value;
+    extraRuns = 1;
+    runsOffBat = value;
+    notation = "NB+" + value;
   }
 
   const delivery = {
     kind,
     runs: totalRuns,
     extraRuns,
+    runsOffBat,
+    completedRuns: value,
     isLegal: info.legal,
-    notation: kind === "run" ? String(totalRuns) : info.label
+    notation
   };
   const next = { ...innings, balls: [...innings.balls, delivery] };
   const summary = getInningsSummary(next);

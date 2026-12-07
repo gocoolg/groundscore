@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-quick-score">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-quickscore-extras-fullscreen">
 </head>
 <body>
   <header class="topbar">
@@ -54,7 +54,7 @@
           <h1>Innings scorecard</h1>
           <p id="quickSetupSummary" class="muted"></p>
         </div>
-        <button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New sheet</button>
+        <div class="quick-toolbar-actions"><button id="quickFullscreenOpenBtn" class="btn btn-secondary" type="button">⛶ Full-screen scorecard</button><button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New sheet</button></div>
       </div>
 
       <section class="quick-board" aria-live="polite">
@@ -93,14 +93,16 @@
         </div>
 
         <div class="quick-section-heading quick-extras-heading">
-          <div><span class="eyebrow">EXTRAS</span><h2>Record an extra</h2></div>
-          <span class="quick-tap-hint">One run per tap</span>
+          <div><span class="eyebrow">EXTRAS</span><h2>Choose delivery type</h2></div>
+          <span class="quick-tap-hint">Then tap the runs above</span>
         </div>
         <div class="quick-extras-pad">
-          <button type="button" class="quick-extra-key" data-kind="wide"><strong>WD +1</strong><small>Wide · not a legal ball</small></button>
-          <button type="button" class="quick-extra-key" data-kind="no-ball"><strong>NB +1</strong><small>No-ball · not a legal ball</small></button>
-          <button type="button" class="quick-extra-key" data-kind="bye"><strong>B +1</strong><small>Bye · legal ball</small></button>
-          <button type="button" class="quick-extra-key" data-kind="leg-bye"><strong>LB +1</strong><small>Leg-bye · legal ball</small></button>
+          <button type="button" class="quick-extra-key" data-extra="wide" aria-pressed="false"><strong>Wide</strong><small>Not a legal ball</small></button>
+          <button type="button" class="quick-extra-key" data-extra="no-ball" aria-pressed="false"><strong>No Ball</strong><small>Not a legal ball</small></button>
+        </div>
+        <div id="quickExtraSelection" class="quick-extra-selection hidden" aria-live="polite">
+          <span id="quickExtraSelectionLabel">NO BALL SELECTED — TAP THE RUNS ABOVE</span>
+          <button id="quickCancelExtraBtn" type="button" class="quick-cancel-extra">Cancel</button>
         </div>
 
         <div class="quick-action-row">
@@ -127,6 +129,38 @@
       <p class="quick-local-note"><span aria-hidden="true">●</span> Automatically saved on this device. This quick sheet is separate from tournament matches.</p>
     </section>
   </main>
-  <script type="module" src="quick-score.js?v=gs-20261207-quick-score"></script>
+
+  <section id="quickFullscreenCard" class="quick-scorecard-fullscreen hidden" role="dialog" aria-modal="true" aria-label="Full screen innings scorecard">
+    <header class="quick-fullscreen-header">
+      <div class="quick-fullscreen-brand"><span class="brand-ball">G</span><span><strong>GroundScore</strong><small>QUICK SCORECARD</small></span></div>
+      <button id="quickFullscreenCloseBtn" class="btn btn-quiet" type="button">✕ Close</button>
+    </header>
+    <section class="quick-fullscreen-board">
+      <div class="quick-fullscreen-score-top">
+        <span id="quickFullscreenStatus" class="quick-status-pill">LIVE INNINGS</span>
+        <span id="quickFullscreenOvers" class="quick-fullscreen-overs-meta">0.0 / 10 OVERS</span>
+      </div>
+      <div class="quick-fullscreen-score-line">
+        <strong id="quickFullscreenScore">0/0</strong>
+        <span id="quickFullscreenRunRate">CRR 0.00</span>
+      </div>
+      <div class="quick-fullscreen-stats">
+        <div><span>WICKETS</span><strong id="quickFullscreenWickets">0</strong></div>
+        <div><span>EXTRAS</span><strong id="quickFullscreenExtras">0</strong></div>
+        <div><span>LEGAL BALLS</span><strong id="quickFullscreenLegalBalls">0</strong></div>
+      </div>
+      <p id="quickFullscreenCompletion" class="quick-completion-message hidden"></p>
+    </section>
+    <section class="quick-fullscreen-overs-section">
+      <div class="quick-fullscreen-section-head"><div><span class="eyebrow">LIVE INNINGS</span><h2>Over-by-over scorecard</h2></div><span id="quickFullscreenOverCount" class="quick-over-count">0 overs</span></div>
+      <div id="quickFullscreenOverList" class="quick-over-list"><div class="quick-empty">Your overs will appear here as you score.</div></div>
+    </section>
+    <footer class="quick-fullscreen-footer">
+      <span id="quickFullscreenFooterSummary">Waiting for the first delivery</span>
+      <button id="quickFullscreenPrintBtn" class="btn btn-secondary" type="button">Print scorecard</button>
+    </footer>
+  </section>
+
+  <script type="module" src="quick-score.js?v=gs-20261207-quickscore-extras-fullscreen"></script>
 </body>
 </html>

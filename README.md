@@ -69,8 +69,8 @@ GroundScore is a mobile-first cricket scoring and tournament platform for local 
 ### Quick Score
 - Open the standalone **Quick Score** page directly from the homepage or at `/quick-score.html`.
 - Set the number of players per side and the innings over limit, then start scoring immediately without creating a tournament or entering team and player names.
-- Record runs, wickets, wides, no-balls, byes and leg-byes with one tap. Wides and no-balls count as one penalty run and do not use a legal ball.
-- Review every over in the innings with ball notation, over totals, wickets and extras. Undo the last delivery, end an innings manually or print the score sheet.
+- Record runs and wickets with one tap. For a wide or no-ball, select the delivery type and then tap the additional runs (0, 1, 2, 3, 4 or 6); the over sheet records notation such as `WD+4` or `NB+6`. Each remains an illegal delivery and receives the one-run penalty.
+- Review every over in the innings with ball notation, over totals, wickets and extras. Open a full-screen, phone-friendly scorecard, undo the last delivery, end an innings manually or print the score sheet.
 - The active quick sheet is automatically saved in the same browser using local storage. It is separate from tournament matches and is not synced to Supabase.
 
 ### Spectator sharing
