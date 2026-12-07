@@ -200,3 +200,35 @@ body.quick-scorecard-open{overflow:hidden}
   .quick-chase-panel,.quick-innings-card{break-inside:avoid}
   .quick-innings-card{box-shadow:none}
 }
+
+.quick-match-list-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.quick-matches-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:25px 0 13px}
+.quick-matches-toolbar h2{font-size:21px;margin:0 0 3px}
+.quick-matches-toolbar p{font-size:10px;margin:0}
+.quick-match-list{display:grid;gap:11px}
+.quick-match-card{padding:14px;background:#fff;border:1px solid #dfe9e6;border-radius:14px;box-shadow:0 3px 12px #082f2d07}
+.quick-match-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.quick-match-number{display:block;color:#08786f;font-size:10px;font-weight:1000;letter-spacing:1px}
+.quick-match-date{display:block;margin-top:3px;font-size:9px;color:#85938f}
+.quick-match-status{display:inline-flex;padding:5px 8px;border-radius:99px;font-size:8px;letter-spacing:.6px;font-weight:950;white-space:nowrap;background:#fff2d9;color:#996000}
+.quick-match-status.is-complete{background:#e3f6ec;color:#08734f}
+.quick-match-status.is-live{background:#e3f5f1;color:#08786f}
+.quick-match-card-scores{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+.quick-match-card-scores>div{padding:10px;border-radius:9px;background:#f4f8f7;display:flex;flex-direction:column;gap:4px}
+.quick-match-card-scores span{font-size:8px;color:#7b8e88;font-weight:950;letter-spacing:.8px}
+.quick-match-card-scores strong{font-size:20px;color:#153d38;font-variant-numeric:tabular-nums}
+.quick-match-progress{margin-top:9px;padding:8px 10px;border-radius:8px;background:#eff8f4;color:#08705d;font-size:10px;font-weight:850}
+.quick-match-card-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:11px}
+.quick-match-card-footer>span{font-size:9px;color:#81918c}
+.quick-match-card-footer>div{display:flex;gap:6px;flex-wrap:wrap}
+.quick-match-card-footer .btn{min-height:33px;padding:7px 9px;font-size:9px;white-space:nowrap}
+.quick-list-error{font-size:10px;color:#b52e3c;margin:8px 0}
+.quick-ball-chip.has-wicket{border:1px solid #cf5660;background:#ffe7e7;color:#a51e2c}
+@media(max-width:650px){
+  .quick-matches-toolbar{align-items:flex-start;flex-direction:column}
+  .quick-match-list-actions{width:100%;justify-content:space-between}
+  .quick-match-card{padding:11px}
+  .quick-match-card-footer{align-items:flex-start;flex-direction:column}
+  .quick-match-card-footer>div{width:100%}
+  .quick-match-card-footer .btn{flex:1}
+}

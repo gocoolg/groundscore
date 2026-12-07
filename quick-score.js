@@ -184,6 +184,135 @@ function startRemotePolling() {
   }, 8000);
 }
 
+function showMatchesView() {
+  $("quickMatchesView").classList.remove("hidden");
+  $("quickSetupView").classList.add("hidden");
+  $("quickScoreView").classList.add("hidden");
+  $("quickFullscreenCard").classList.add("hidden");
+  document.body.classList.remove("quick-scorecard-open");
+}
+
+function showSetupView() {
+  $("quickMatchesView").classList.add("hidden");
+  $("quickSetupView").classList.remove("hidden");
+  $("quickScoreView").classList.add("hidden");
+}
+
+function matchStatusLabel(value) {
+  if (value.status === "completed") return "COMPLETED";
+  if (value.status === "innings_break") return "INNINGS BREAK";
+  if (value.currentInnings === 2) return "CHASE LIVE";
+  return "1ST INNINGS LIVE";
+}
+
+function renderQuickMatchCard(value, isLocal = false) {
+  const first = value.innings1 ? getInningsSummary(value.innings1) : null;
+  const second = value.innings2 ? getInningsSummary(value.innings2) : null;
+  const current = value.currentInnings === 2 ? second : first;
+  let progressText = matchStatusLabel(value);
+  if (value.currentInnings === 2 && value.target && second && value.status !== "completed") {
+    const chase = getChaseProgress(value.innings2, value.target);
+    progressText = chase.runsRequired + " runs needed · " + chase.ballsRemaining + " balls left";
+  } else if (value.status === "innings_break" && first) {
+    progressText = "Target " + (first.totalRuns + 1) + " · Ready for second innings";
+  } else if (value.status === "completed") {
+    progressText = value.result || "Match completed";
+  }
+  const date = value.createdAt ? new Date(value.createdAt).toLocaleString() : "";
+  const firstScore = first ? first.totalRuns + "/" + first.wickets + " (" + first.oversDisplay + ")" : "—";
+  const secondScore = second ? second.totalRuns + "/" + second.wickets + " (" + second.oversDisplay + ")" : "—";
+  const currentLabel = value.currentInnings === 2 ? "2nd innings" : "1st innings";
+  const numberLabel = value.matchNumber ? "MATCH #" + value.matchNumber : "UNSYNCED MATCH";
+  const statusClass = value.status === "completed" ? "is-complete" : "is-live";
+  return '<article class="quick-match-card">' +
+    '<div class="quick-match-card-top"><div><span class="quick-match-number">' + escapeHtml(numberLabel) + '</span>' +
+    '<span class="quick-match-date">' + escapeHtml(date) + '</span></div>' +
+    '<span class="quick-match-status ' + statusClass + '">' + escapeHtml(matchStatusLabel(value)) + '</span></div>' +
+    '<div class="quick-match-card-scores">' +
+    '<div><span>1ST INNINGS</span><strong>' + escapeHtml(firstScore) + '</strong></div>' +
+    '<div><span>2ND INNINGS</span><strong>' + escapeHtml(secondScore) + '</strong></div></div>' +
+    '<div class="quick-match-progress">' + escapeHtml(progressText) + '</div>' +
+    '<div class="quick-match-card-footer"><span>' + escapeHtml(value.playersPerSide + " players · " + value.overs + " overs · " + currentLabel) + '</span>' +
+    '<div><button class="btn btn-secondary quick-list-open" data-open-match-id="' + escapeHtml(value.id) + '" type="button">' + (isLocal ? "Resume scoring" : "View scorecard") + '</button>' +
+    '<button class="btn btn-quiet quick-list-share" data-share-match-id="' + escapeHtml(value.id) + '" data-match-number="' + escapeHtml(value.matchNumber || "") + '" type="button">Share ↗</button></div></div>' +
+    '</article>';
+}
+
+function renderQuickMatchList(values, localMatch = null, loadError = "") {
+  const target = $("quickMatchList");
+  const unique = [];
+  const seen = new Set();
+  for (const value of values) {
+    if (!value?.id || seen.has(value.id)) continue;
+    seen.add(value.id);
+    unique.push(value);
+  }
+  if (localMatch && localMatch.id && !seen.has(localMatch.id)) {
+    unique.unshift(localMatch);
+    seen.add(localMatch.id);
+  }
+  $("quickMatchesSummary").textContent = unique.length + (unique.length === 1 ? " saved match" : " saved matches") +
+    (loadError ? " · database unavailable" : "");
+  if (!unique.length) {
+    target.innerHTML = '<div class="quick-empty"><strong>No quick matches yet.</strong><br>Start a new match to create your first scorecard.</div>' +
+      (loadError ? '<p class="quick-list-error">' + escapeHtml(loadError) + '</p>' : "");
+    return;
+  }
+  target.innerHTML = unique.map(value => renderQuickMatchCard(value, Boolean(localMatch && value.id === localMatch.id))).join("") +
+    (loadError ? '<p class="quick-list-error">' + escapeHtml(loadError) + '</p>' : "");
+}
+
+async function refreshQuickMatchList() {
+  $("quickMatchesSummary").textContent = "Loading saved matches…";
+  $("quickMatchList").innerHTML = '<div class="quick-empty">Loading matches…</div>';
+  const localMatch = loadLocalMatch();
+  let values = [];
+  let loadError = "";
+  try {
+    const rows = await supabaseRequest("quick_matches?select=*&order=match_number.desc&limit=100");
+    values = (Array.isArray(rows) ? rows : []).map(mapDatabaseMatch);
+  } catch (error) {
+    loadError = error.message;
+  }
+  renderQuickMatchList(values, localMatch, loadError);
+}
+
+async function openMatchFromList(id) {
+  const localMatch = loadLocalMatch();
+  if (localMatch?.id === id) {
+    match = localMatch;
+    spectatorMode = false;
+    innings = activeInnings();
+    history.replaceState({}, "", window.location.pathname + "?quickMatch=" + encodeURIComponent(id));
+    render();
+    if (!match.matchNumber) queueCloudSave();
+    return;
+  }
+  try {
+    await loadSharedMatch(id);
+    updateMatchUrl();
+  } catch (error) {
+    $("quickMatchesSummary").textContent = "Could not open match: " + error.message;
+  }
+}
+
+async function shareListedMatch(id, number) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("quickMatch", id);
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "GroundScore Match #" + (number || ""), text: "Follow this cricket scorecard", url: url.toString() });
+    } else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url.toString());
+      $("quickMatchesSummary").textContent = "Match link copied to clipboard.";
+    } else {
+      window.prompt("Copy this match link", url.toString());
+    }
+  } catch (error) {
+    if (error?.name !== "AbortError") $("quickMatchesSummary").textContent = "Could not share match: " + error.message;
+  }
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 }
@@ -202,8 +331,8 @@ function renderExtraSelection() {
   });
   if (pendingExtraKind) {
     const name = pendingExtraKind === "no-ball" ? "NO BALL" : "WIDE";
-    prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — NOW TAP THE RUNS ABOVE";
-    hint.textContent = "Selected: " + name; runHint.textContent = "Tap 0, 1, 2, 3, 4 or 6 to finish";
+    prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — TAP RUNS OR WICKET";
+    hint.textContent = "Selected: " + name; runHint.textContent = "Tap 0, 1, 2, 3, 4, 6 or Wicket";
   } else {
     prompt.classList.add("hidden"); hint.textContent = "Then tap the runs above"; runHint.textContent = "Tap the result of the ball";
   }
@@ -227,11 +356,11 @@ function startNewMatch(event) {
     clearPendingExtra(); persistLocal(); render(); queueCloudSave();
   } catch (error) { showSetupError(error.message); }
 }
-function addDelivery(kind, runs) {
+function addDelivery(kind, runs, options = {}) {
   if (!match || !innings || innings.completed || spectatorMode) return;
   showScoreError("");
   try {
-    innings = recordDelivery(innings, kind, runs);
+    innings = recordDelivery(innings, kind, runs, options);
     if (match.currentInnings === 1) {
       match.innings1 = innings;
       if (innings.completed) match.status = "innings_break";
@@ -300,6 +429,7 @@ function renderOverCards(inningsData, isCurrent) {
       let className = "quick-ball-chip kind-" + ball.kind;
       if (ball.kind === "run" && ball.runs === 4) className += " kind-run-four";
       if (ball.kind === "run" && ball.runs === 6) className += " kind-run-six";
+      if (ball.isWicket === true) className += " has-wicket";
       const label = ball.notation || (ball.kind === "wide" ? "WD+0" : ball.kind === "no-ball" ? "NB+0" : "W");
       return '<span class="' + className + '" aria-label="' + escapeHtml(label) + '">' + escapeHtml(label) + '</span>';
     }).join("");
@@ -361,8 +491,8 @@ function renderFullscreen(summary) {
 }
 function render() {
   if (!match || !innings) {
-    $("quickSetupView").classList.remove("hidden"); $("quickScoreView").classList.add("hidden");
-    $("quickFullscreenCard").classList.add("hidden"); document.body.classList.remove("quick-scorecard-open"); return;
+    showMatchesView();
+    return;
   }
   $("quickSetupView").classList.add("hidden"); $("quickScoreView").classList.remove("hidden");
   $("quickScoreView").classList.toggle("quick-viewer-mode", spectatorMode);
@@ -374,6 +504,7 @@ function render() {
   else setSyncStatus("Saving to database…");
   $("quickShareMatchBtn").disabled = !match.matchNumber;
   $("quickNewSheetBtn").classList.toggle("hidden", spectatorMode);
+  $("quickBackToMatchesBtn").classList.toggle("hidden", spectatorMode);
   $("quickScoreText").textContent = summary.totalRuns + "/" + summary.wickets;
   $("quickOversText").textContent = summary.oversDisplay + " / " + match.overs + " OVERS";
   $("quickRunRate").textContent = "CRR " + summary.runRate.toFixed(2);
@@ -429,21 +560,22 @@ async function shareMatch() {
 }
 async function initialize() {
   const sharedId = new URLSearchParams(window.location.search).get("quickMatch");
-  const local = loadLocalMatch();
   if (sharedId) {
+    const local = loadLocalMatch();
     if (local?.id === sharedId) {
       match = local; spectatorMode = false; innings = activeInnings(); render();
       if (!match.matchNumber) queueCloudSave();
     } else {
       try { await loadSharedMatch(sharedId); }
-      catch (error) { $("quickSetupError").textContent = error.message; $("quickSetupView").classList.remove("hidden"); $("quickScoreView").classList.add("hidden"); }
+      catch (error) {
+        $("quickSetupError").textContent = error.message;
+        showSetupView();
+      }
     }
     return;
   }
-  if (local) {
-    match = local; spectatorMode = false; innings = activeInnings(); render();
-    if (!match.matchNumber) queueCloudSave();
-  } else render();
+  showMatchesView();
+  await refreshQuickMatchList();
 }
 
 $("quickSetupForm").addEventListener("submit", startNewMatch);
@@ -451,7 +583,11 @@ $("quickRunPad").addEventListener("click", event => {
   const button = event.target.closest("button[data-kind]");
   if (!button || button.disabled) return;
   const kind = button.dataset.kind, runs = button.dataset.runs === undefined ? 0 : Number(button.dataset.runs);
-  if (kind === "wicket") { clearPendingExtra(); addDelivery("wicket", 0); return; }
+  if (kind === "wicket") {
+    if (pendingExtraKind) addDelivery(pendingExtraKind, 0, { wicket: true });
+    else addDelivery("wicket", 0);
+    return;
+  }
   addDelivery(pendingExtraKind || "run", runs);
 });
 document.querySelector(".quick-extras-pad").addEventListener("click", event => {
@@ -476,3 +612,25 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 initialize();
+
+$("quickNewMatchBtn").addEventListener("click", showSetupView);
+$("quickBackToMatchesFromSetupBtn").addEventListener("click", () => {
+  showMatchesView();
+  refreshQuickMatchList();
+});
+$("quickBackToMatchesBtn").addEventListener("click", () => {
+  match = null; innings = null; spectatorMode = false; clearPendingExtra();
+  history.replaceState({}, "", window.location.pathname);
+  showMatchesView();
+  refreshQuickMatchList();
+});
+$("quickRefreshMatchesBtn").addEventListener("click", refreshQuickMatchList);
+$("quickMatchList").addEventListener("click", event => {
+  const openButton = event.target.closest("[data-open-match-id]");
+  if (openButton) {
+    openMatchFromList(openButton.dataset.openMatchId);
+    return;
+  }
+  const shareButton = event.target.closest("[data-share-match-id]");
+  if (shareButton) shareListedMatch(shareButton.dataset.shareMatchId, shareButton.dataset.matchNumber);
+});

@@ -22,7 +22,7 @@ export function createQuickInnings(playersPerSide, overs, target = null) {
 export function getInningsSummary(innings) {
   const balls = Array.isArray(innings?.balls) ? innings.balls : [];
   const totalRuns = balls.reduce((sum, ball) => sum + Number(ball.runs || 0), 0);
-  const wickets = balls.filter(ball => ball.kind === "wicket").length;
+  const wickets = balls.filter(ball => ball.kind === "wicket" || ball.isWicket === true).length;
   const legalBalls = balls.filter(ball => ball.isLegal).length;
   const extras = balls.reduce((sum, ball) => sum + Number(ball.extraRuns || 0), 0);
   const overs = Math.floor(legalBalls / 6);
@@ -58,17 +58,16 @@ export function getMatchResult(match) {
   return "First innings side won by " + (first.totalRuns - second.totalRuns) + " runs";
 }
 
-export function formatOvers(legalBalls) {
-  const balls = Math.max(0, Number(legalBalls) || 0);
-  return Math.floor(balls / 6) + "." + (balls % 6);
-}
-
-export function recordDelivery(innings, kind, runs = 0) {
+export function recordDelivery(innings, kind, runs = 0, options = {}) {
   if (!innings || innings.completed) throw new Error("This innings has ended.");
   const info = DELIVERY_INFO[kind];
   if (!info) throw new Error("Choose a valid delivery type.");
   const value = Number(runs);
   if (!Number.isInteger(value) || !VALID_RUNS.includes(value)) throw new Error("Runs must be 0, 1, 2, 3, 4 or 6.");
+  const wicketOnExtra = options?.wicket === true;
+  if (wicketOnExtra && kind !== "wide" && kind !== "no-ball") {
+    throw new Error("A combined wicket can only be recorded with a wide or no-ball.");
+  }
 
   let totalRuns = 0, extraRuns = 0, runsOffBat = 0, notation = "";
   if (kind === "run") {
@@ -77,14 +76,22 @@ export function recordDelivery(innings, kind, runs = 0) {
     if (value !== 0) throw new Error("A wicket delivery cannot include runs in Quick Score.");
     notation = "W";
   } else if (kind === "wide") {
-    totalRuns = 1 + value; extraRuns = totalRuns; notation = "WD+" + value;
+    totalRuns = 1 + (wicketOnExtra ? 0 : value);
+    extraRuns = totalRuns;
+    notation = wicketOnExtra ? "WD+W" : "WD+" + value;
   } else if (kind === "no-ball") {
-    totalRuns = 1 + value; extraRuns = 1; runsOffBat = value; notation = "NB+" + value;
+    totalRuns = 1 + (wicketOnExtra ? 0 : value);
+    extraRuns = 1;
+    runsOffBat = wicketOnExtra ? 0 : value;
+    notation = wicketOnExtra ? "NB+W" : "NB+" + value;
   }
 
   const delivery = {
-    kind, runs: totalRuns, extraRuns, runsOffBat, completedRuns: value,
-    isLegal: info.legal, notation
+    kind, runs: totalRuns, extraRuns, runsOffBat,
+    completedRuns: wicketOnExtra ? 0 : value,
+    isLegal: info.legal,
+    isWicket: kind === "wicket" || wicketOnExtra,
+    notation
   };
   const next = { ...innings, balls: [...innings.balls, delivery] };
   const summary = getInningsSummary(next);
@@ -131,7 +138,7 @@ export function groupOvers(innings) {
     overNumber: index + 1,
     balls: overBalls,
     runs: overBalls.reduce((sum, ball) => sum + Number(ball.runs || 0), 0),
-    wickets: overBalls.filter(ball => ball.kind === "wicket").length,
+    wickets: overBalls.filter(ball => ball.kind === "wicket" || ball.isWicket === true).length,
     legalBalls: overBalls.filter(ball => ball.isLegal).length,
     complete: overBalls.filter(ball => ball.isLegal).length === 6
   }));

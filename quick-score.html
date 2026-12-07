@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-two-innings-share">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-wicket-match-list">
 </head>
 <body>
   <header class="topbar">
@@ -21,13 +21,31 @@
   </header>
 
   <main class="app-shell quick-shell">
-    <section id="quickSetupView" class="quick-setup-view">
+    <section id="quickMatchesView" class="quick-matches-view">
       <div class="quick-page-intro">
+        <span class="eyebrow">GROUND SCORE · QUICK MATCHES</span>
+        <h1>Your matches.<br><em>Every ball counts.</em></h1>
+        <p>Start a quick match or reopen a saved scorecard to follow the progress of either innings.</p>
+      </div>
+      <div class="quick-matches-toolbar">
+        <div><span class="eyebrow">MATCH CENTRE</span><h2>Quick Matches</h2><p id="quickMatchesSummary" class="muted">Loading your match list…</p></div>
+        <div class="quick-match-list-actions">
+          <button id="quickRefreshMatchesBtn" class="btn btn-quiet" type="button">Refresh ↻</button>
+          <button id="quickNewMatchBtn" class="btn btn-primary" type="button">＋ New match</button>
+        </div>
+      </div>
+      <div id="quickMatchList" class="quick-match-list">
+        <div class="quick-empty">Loading matches…</div>
+      </div>
+    </section>
+
+    <section id="quickSetupView" class="quick-setup-view hidden">
+      <button id="quickBackToMatchesFromSetupBtn" class="back-link" type="button">← All quick matches</button>
+<div class="quick-page-intro">
         <span class="eyebrow">NO TOURNAMENT SETUP NEEDED</span>
         <h1>Quick <em>Score.</em></h1>
         <p>Start an innings in seconds. Tap each delivery and keep the complete over-by-over score sheet in one place.</p>
       </div>
-
       <form id="quickSetupForm" class="card quick-setup-card">
         <div class="eyebrow">START A NEW INNINGS</div>
         <h2>Set up your innings</h2>
@@ -45,6 +63,7 @@
         <button class="btn btn-primary btn-wide" type="submit">Start scoring →</button>
       </form>
       <p class="quick-local-note"><span aria-hidden="true">●</span> Your score sheet saves automatically in this browser.</p>
+
     </section>
 
     <section id="quickScoreView" class="quick-score-view hidden">
@@ -58,6 +77,7 @@
         <div class="quick-toolbar-actions">
           <button id="quickShareMatchBtn" class="btn btn-secondary" type="button" disabled>Share match ↗</button>
           <button id="quickFullscreenOpenBtn" class="btn btn-secondary" type="button">⛶ Full-screen</button>
+          <button id="quickBackToMatchesBtn" class="btn btn-quiet" type="button">Match list</button>
           <button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New match</button>
         </div>
       </div>
@@ -107,7 +127,7 @@
           <button type="button" class="quick-score-key" data-kind="run" data-runs="3"><strong>3</strong><small>RUNS</small></button>
           <button type="button" class="quick-score-key quick-four" data-kind="run" data-runs="4"><strong>4</strong><small>FOUR</small></button>
           <button type="button" class="quick-score-key quick-six" data-kind="run" data-runs="6"><strong>6</strong><small>SIX</small></button>
-          <button type="button" class="quick-score-key quick-wicket" data-kind="wicket"><strong>W</strong><small>WICKET</small></button>
+          <button type="button" class="quick-score-key quick-wicket" data-kind="wicket"><strong>W</strong><small>WICKET / WD+W / NB+W</small></button>
         </div>
 
         <div class="quick-section-heading quick-extras-heading">
@@ -192,6 +212,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-two-innings-share"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-wicket-match-list"></script>
 </body>
 </html>
