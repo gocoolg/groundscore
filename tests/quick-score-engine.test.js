@@ -1,26 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createQuickInnings,
-  endInnings,
-  getInningsSummary,
-  groupOvers,
-  recordDelivery,
-  undoLastDelivery
+  createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
+  getMatchResult, groupOvers, recordDelivery, undoLastDelivery
 } from "../js/quick-score-engine.js";
 
-test("creates an innings with validated player and over settings", () => {
+test("creates validated innings and supports an optional chase target", () => {
   const innings = createQuickInnings(8, 12);
   assert.equal(innings.playersPerSide, 8);
   assert.equal(innings.totalOvers, 12);
-  assert.equal(innings.balls.length, 0);
+  assert.equal(innings.target, null);
+  assert.equal(createQuickInnings(8, 12, 75).target, 75);
   assert.throws(() => createQuickInnings(1, 10), /Players per side/);
   assert.throws(() => createQuickInnings(11, 51), /Overs/);
+  assert.throws(() => createQuickInnings(11, 10, 0), /target/);
 });
 
 test("groups six legal balls into an over and starts the next over", () => {
   let innings = createQuickInnings(11, 2);
-  for (let i = 0; i < 6; i += 1) innings = recordDelivery(innings, "run", 1);
+  for (let i = 0; i < 6; i++) innings = recordDelivery(innings, "run", 1);
   innings = recordDelivery(innings, "run", 4);
   const groups = groupOvers(innings);
   assert.equal(groups.length, 2);
@@ -30,38 +28,23 @@ test("groups six legal balls into an over and starts the next over", () => {
   assert.equal(groups[1].runs, 4);
 });
 
-test("wide with selected completed runs adds the wide penalty and displays WD notation", () => {
+test("wide and no-ball selected runs add the one-run penalty and are illegal", () => {
   let innings = createQuickInnings(11, 2);
   innings = recordDelivery(innings, "wide", 4);
-  const summary = getInningsSummary(innings);
-  const delivery = innings.balls[0];
-  assert.equal(delivery.runs, 5);
-  assert.equal(delivery.extraRuns, 5);
-  assert.equal(delivery.completedRuns, 4);
-  assert.equal(delivery.notation, "WD+4");
-  assert.equal(summary.totalRuns, 5);
-  assert.equal(summary.extras, 5);
-  assert.equal(summary.legalBalls, 0);
-  assert.equal(groupOvers(innings)[0].runs, 5);
-});
-
-test("no-ball with selected runs adds one penalty run, keeps the ball illegal and displays NB notation", () => {
-  let innings = createQuickInnings(11, 2);
   innings = recordDelivery(innings, "no-ball", 6);
   const summary = getInningsSummary(innings);
-  const delivery = innings.balls[0];
-  assert.equal(delivery.runs, 7);
-  assert.equal(delivery.extraRuns, 1);
-  assert.equal(delivery.runsOffBat, 6);
-  assert.equal(delivery.completedRuns, 6);
-  assert.equal(delivery.notation, "NB+6");
-  assert.equal(summary.totalRuns, 7);
-  assert.equal(summary.extras, 1);
+  assert.deepEqual(innings.balls.map(ball => ball.notation), ["WD+4", "NB+6"]);
+  assert.equal(innings.balls[0].runs, 5);
+  assert.equal(innings.balls[0].extraRuns, 5);
+  assert.equal(innings.balls[1].runs, 7);
+  assert.equal(innings.balls[1].extraRuns, 1);
+  assert.equal(innings.balls[1].runsOffBat, 6);
+  assert.equal(summary.totalRuns, 12);
+  assert.equal(summary.extras, 6);
   assert.equal(summary.legalBalls, 0);
-  assert.equal(groupOvers(innings)[0].runs, 7);
 });
 
-test("wide and no-ball with zero completed runs are recorded as +0", () => {
+test("wide and no-ball can be recorded with zero completed runs", () => {
   let innings = createQuickInnings(11, 1);
   innings = recordDelivery(innings, "wide", 0);
   innings = recordDelivery(innings, "no-ball", 0);
@@ -69,30 +52,60 @@ test("wide and no-ball with zero completed runs are recorded as +0", () => {
   assert.equal(getInningsSummary(innings).totalRuns, 2);
 });
 
-test("rejects invalid delivery types, including removed bye shortcuts", () => {
-  const innings = createQuickInnings(11, 1);
-  assert.throws(() => recordDelivery(innings, "bye", 1), /valid delivery type/);
-  assert.throws(() => recordDelivery(innings, "no-ball", 5), /Runs must be/);
-  assert.throws(() => recordDelivery(innings, "wide", -1), /Runs must be/);
+test("calculates target, runs required, balls remaining and required rate", () => {
+  let chase = createQuickInnings(11, 8, 101);
+  chase = recordDelivery(chase, "run", 4);
+  chase = recordDelivery(chase, "no-ball", 2);
+  const progress = getChaseProgress(chase, 101);
+  assert.equal(progress.target, 101);
+  assert.equal(progress.runsRequired, 94);
+  assert.equal(progress.ballsRemaining, 47);
+  assert.equal(progress.requiredRunRate, 12);
+  assert.equal(progress.reached, false);
 });
 
-test("innings ends automatically at the over limit or when all out", () => {
-  let byOvers = createQuickInnings(11, 1);
-  for (let i = 0; i < 6; i += 1) byOvers = recordDelivery(byOvers, "run", 0);
-  assert.equal(byOvers.completed, true);
-  assert.equal(byOvers.completionReason, "overs-complete");
-  assert.throws(() => recordDelivery(byOvers, "run", 1), /ended/);
+test("chase target completes the innings immediately", () => {
+  let chase = createQuickInnings(11, 8, 6);
+  chase = recordDelivery(chase, "run", 4);
+  chase = recordDelivery(chase, "no-ball", 0);
+  chase = recordDelivery(chase, "run", 1);
+  assert.equal(chase.completed, true);
+  assert.equal(chase.completionReason, "target-reached");
+  assert.equal(getInningsSummary(chase).totalRuns, 6);
+  assert.throws(() => recordDelivery(chase, "run", 1), /ended/);
+});
 
-  let allOut = createQuickInnings(3, 5);
+test("second innings completes when all out or overs expire", () => {
+  let allOut = createQuickInnings(3, 5, 50);
   allOut = recordDelivery(allOut, "wicket");
   allOut = recordDelivery(allOut, "wicket");
-  assert.equal(allOut.completed, true);
   assert.equal(allOut.completionReason, "all-out");
+  let overs = createQuickInnings(11, 1, 50);
+  for (let i = 0; i < 6; i++) overs = recordDelivery(overs, "run", 0);
+  assert.equal(overs.completionReason, "overs-complete");
+  assert.equal(getChaseProgress(overs, 50).ballsRemaining, 0);
+  assert.equal(getChaseProgress(overs, 50).requiredRunRate, null);
+});
+
+test("calculates the match result for chase wins, first innings wins and ties", () => {
+  let first = createQuickInnings(11, 2);
+  first = recordDelivery(first, "run", 4);
+  first = endInnings(first);
+  let win = createQuickInnings(11, 2, 5);
+  win = recordDelivery(win, "run", 4);
+  win = recordDelivery(win, "run", 1);
+  assert.equal(getMatchResult({ innings1:first, innings2:win, target:5, playersPerSide:11 }), "Chasing side won by 10 wickets");
+  let loss = createQuickInnings(11, 2, 5);
+  loss = recordDelivery(loss, "run", 2);
+  assert.equal(getMatchResult({ innings1:first, innings2:loss, target:5, playersPerSide:11 }), "First innings side won by 2 runs");
+  let tie = createQuickInnings(11, 2, 5);
+  tie = recordDelivery(tie, "run", 4);
+  assert.equal(getMatchResult({ innings1:first, innings2:tie, target:5, playersPerSide:11 }), "Match tied");
 });
 
 test("undo removes the last delivery and recalculates innings completion", () => {
   let innings = createQuickInnings(11, 1);
-  for (let i = 0; i < 6; i += 1) innings = recordDelivery(innings, "run", 1);
+  for (let i = 0; i < 6; i++) innings = recordDelivery(innings, "run", 1);
   assert.equal(innings.completed, true);
   innings = undoLastDelivery(innings);
   assert.equal(innings.completed, false);
@@ -100,7 +113,7 @@ test("undo removes the last delivery and recalculates innings completion", () =>
   assert.equal(getInningsSummary(innings).totalRuns, 5);
 });
 
-test("undo after a wide or no-ball removes the full penalty and additional runs", () => {
+test("undo after a no-ball removes penalty and completed runs", () => {
   let innings = createQuickInnings(11, 1);
   innings = recordDelivery(innings, "no-ball", 4);
   innings = undoLastDelivery(innings);

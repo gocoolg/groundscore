@@ -1,75 +1,198 @@
 import {
-  createQuickInnings,
-  endInnings,
-  getInningsSummary,
-  groupOvers,
-  recordDelivery,
-  undoLastDelivery
+  createQuickInnings, endInnings, getChaseProgress, getInningsSummary,
+  getMatchResult, groupOvers, recordDelivery, undoLastDelivery
 } from "./js/quick-score-engine.js";
 
-const STORAGE_KEY = "groundscore.quickScore.v1";
+const STORAGE_KEY = "groundscore.quickMatch.v2";
+const LEGACY_STORAGE_KEY = "groundscore.quickScore.v1";
 const $ = id => document.getElementById(id);
-let innings = loadSavedInnings();
-let pendingExtraKind = null;
+let match = null, innings = null, pendingExtraKind = null, spectatorMode = false;
+let syncChain = Promise.resolve(), pollTimer = null, lastRemoteUpdatedAt = null;
 
-function loadSavedInnings() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw);
-    if (saved?.version !== 1 || !Array.isArray(saved.balls)) return null;
-    // Migrate sheets saved by the first Quick Score version.
-    saved.balls = saved.balls.map(ball => {
-      if (ball.kind === "wide" && ball.notation === "WD") {
-        return { ...ball, completedRuns: 0, notation: "WD+0" };
-      }
-      if (ball.kind === "no-ball" && ball.notation === "NB") {
-        return { ...ball, completedRuns: 0, runsOffBat: 0, notation: "NB+0" };
-      }
-      return ball;
-    });
-    return saved;
-  } catch {
-    return null;
-  }
+function makeUuid() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+  return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-" + hex.slice(12, 16) + "-" + hex.slice(16, 20) + "-" + hex.slice(20);
 }
 
-function persistInnings() {
+function normalizeInnings(value, players, overs, target = null) {
+  if (!value) return null;
+  return {
+    ...value, version: 2,
+    playersPerSide: Number(value.playersPerSide || players),
+    totalOvers: Number(value.totalOvers || overs),
+    target: value.target ?? target,
+    balls: Array.isArray(value.balls) ? value.balls : [],
+    completed: Boolean(value.completed),
+    completionReason: value.completionReason || null
+  };
+}
+
+function loadLocalMatch() {
   try {
-    if (innings) localStorage.setItem(STORAGE_KEY, JSON.stringify(innings));
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    $("quickScoreError").textContent = "This browser could not save the score sheet. Keep this tab open to avoid losing it.";
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved?.version === 2 && saved.innings1) {
+        saved.innings1 = normalizeInnings(saved.innings1, saved.playersPerSide, saved.overs);
+        saved.innings2 = normalizeInnings(saved.innings2, saved.playersPerSide, saved.overs, saved.target);
+        return saved;
+      }
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      if (legacy?.version === 1 && Array.isArray(legacy.balls)) {
+        const first = normalizeInnings(legacy, legacy.playersPerSide, legacy.totalOvers);
+        return {
+          version: 2, id: makeUuid(), matchNumber: null,
+          playersPerSide: first.playersPerSide, overs: first.totalOvers,
+          currentInnings: 1, status: first.completed ? "innings_break" : "innings1",
+          target: null, innings1: first, innings2: null, result: null,
+          createdAt: first.createdAt || new Date().toISOString(), updatedAt: null
+        };
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function activeInnings() { return !match ? null : (match.currentInnings === 2 ? match.innings2 : match.innings1); }
+function persistLocal() {
+  if (!match || spectatorMode) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(match)); }
+  catch { setSyncStatus("This browser could not save locally. Keep this tab open."); }
+}
+function supabaseSettings() {
+  const config = window.GROUNDSCORE_CONFIG || {};
+  const url = String(config.SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = String(config.SUPABASE_ANON_KEY || "");
+  if (!url || !key) throw new Error("Supabase configuration is missing.");
+  return { url, key };
+}
+async function supabaseRequest(path, options = {}) {
+  const { url, key } = supabaseSettings();
+  const response = await fetch(url + "/rest/v1/" + path, {
+    ...options,
+    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", ...(options.headers || {}) }
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    let detail = body;
+    try { const parsed = JSON.parse(body); detail = parsed.message || parsed.details || parsed.hint || body; } catch {}
+    if (response.status === 404 || (/quick_matches/i.test(detail) && /schema cache|does not exist/i.test(detail))) {
+      throw new Error("Quick match table is missing. Run supabase/migrations/20261207_quick_matches.sql in Supabase SQL Editor.");
+    }
+    throw new Error(detail || "Supabase request failed (" + response.status + ").");
   }
+  return body ? JSON.parse(body) : null;
+}
+
+function updateMatchUrl() {
+  if (!match?.id) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set("quickMatch", match.id);
+  window.history.replaceState({}, "", url.toString());
+}
+function setSyncStatus(message, isError = false) {
+  const node = $("quickSyncStatus");
+  if (node) { node.textContent = message; node.classList.toggle("is-error", isError); }
+}
+function toDatabaseRecord(value) {
+  return {
+    id: value.id, players_per_side: value.playersPerSide, overs: value.overs,
+    status: value.status, current_innings: value.currentInnings, target: value.target,
+    innings1: value.innings1, innings2: value.innings2, result: value.result,
+    updated_at: new Date().toISOString()
+  };
+}
+async function upsertMatchToDatabase() {
+  const rows = await supabaseRequest("quick_matches?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify(toDatabaseRecord(match))
+  });
+  const saved = Array.isArray(rows) ? rows[0] : rows;
+  if (!saved?.id || !saved?.match_number) throw new Error("Database did not return a match number. Check the SQL migration.");
+  match.matchNumber = Number(saved.match_number);
+  match.updatedAt = saved.updated_at;
+  persistLocal();
+  updateMatchUrl();
+}
+function queueCloudSave() {
+  if (!match || spectatorMode) return syncChain;
+  syncChain = syncChain.then(async () => {
+    if (!match || spectatorMode) return;
+    setSyncStatus("Saving match and both innings…");
+    try {
+      await upsertMatchToDatabase();
+      setSyncStatus("Saved to database · Match #" + match.matchNumber);
+      $("quickShareMatchBtn").disabled = false;
+      $("quickMatchNumber").textContent = "MATCH #" + match.matchNumber;
+    } catch (error) {
+      setSyncStatus("Not shared yet: " + error.message, true);
+      $("quickShareMatchBtn").disabled = true;
+      $("quickMatchNumber").textContent = "MATCH NOT SYNCED";
+    }
+  }).catch(error => setSyncStatus("Cloud save failed: " + error.message, true));
+  return syncChain;
+}
+
+function mapDatabaseMatch(row) {
+  const players = Number(row.players_per_side), overs = Number(row.overs);
+  const target = row.target === null ? null : Number(row.target);
+  return {
+    version: 2, id: row.id, matchNumber: Number(row.match_number),
+    playersPerSide: players, overs, currentInnings: Number(row.current_innings || 1),
+    status: row.status, target,
+    innings1: normalizeInnings(row.innings1, players, overs),
+    innings2: normalizeInnings(row.innings2, players, overs, target),
+    result: row.result || null, createdAt: row.created_at, updatedAt: row.updated_at
+  };
+}
+async function fetchSharedMatch(id) {
+  const rows = await supabaseRequest("quick_matches?id=eq." + encodeURIComponent(id) + "&select=*", {
+    method: "GET", headers: { Accept: "application/json" }
+  });
+  if (!Array.isArray(rows) || !rows.length) throw new Error("This shared match could not be found.");
+  return rows[0];
+}
+async function loadSharedMatch(id) {
+  spectatorMode = true;
+  $("quickSetupView").classList.add("hidden");
+  $("quickScoreView").classList.remove("hidden");
+  setSyncStatus("Loading shared match…");
+  const row = await fetchSharedMatch(id);
+  match = mapDatabaseMatch(row); innings = activeInnings(); lastRemoteUpdatedAt = row.updated_at;
+  render(); setSyncStatus("Shared read-only scorecard · updates automatically");
+  startRemotePolling();
+}
+function startRemotePolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    if (!match || !spectatorMode) return;
+    try {
+      const row = await fetchSharedMatch(match.id);
+      if (row.updated_at === lastRemoteUpdatedAt) return;
+      lastRemoteUpdatedAt = row.updated_at;
+      match = mapDatabaseMatch(row); innings = activeInnings(); render();
+      setSyncStatus("Shared read-only scorecard · live");
+    } catch (error) { setSyncStatus("Waiting for connection: " + error.message, true); }
+  }, 8000);
 }
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[char]);
+  return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 }
-
-function showSetupError(message) {
-  $("quickSetupError").textContent = message || "";
-}
-
-function showScoreError(message) {
-  $("quickScoreError").textContent = message || "";
-}
-
-function setPendingExtra(kind) {
-  pendingExtraKind = pendingExtraKind === kind ? null : kind;
-  renderExtraSelection();
-}
-
-function clearPendingExtra() {
-  pendingExtraKind = null;
-  renderExtraSelection();
-}
-
+function showSetupError(message) { $("quickSetupError").textContent = message || ""; }
+function showScoreError(message) { $("quickScoreError").textContent = message || ""; }
+function setPendingExtra(kind) { pendingExtraKind = pendingExtraKind === kind ? null : kind; renderExtraSelection(); }
+function clearPendingExtra() { pendingExtraKind = null; renderExtraSelection(); }
 function renderExtraSelection() {
-  const prompt = $("quickExtraSelection");
-  const label = $("quickExtraSelectionLabel");
+  const prompt = $("quickExtraSelection"), label = $("quickExtraSelectionLabel");
   const hint = document.querySelector(".quick-extras-heading .quick-tap-hint");
   const runHint = document.querySelector(".quick-scoring-controls .quick-section-heading .quick-tap-hint");
   document.querySelectorAll(".quick-extra-key").forEach(button => {
@@ -79,84 +202,100 @@ function renderExtraSelection() {
   });
   if (pendingExtraKind) {
     const name = pendingExtraKind === "no-ball" ? "NO BALL" : "WIDE";
-    prompt.classList.remove("hidden");
-    label.textContent = name + " SELECTED — NOW TAP THE RUNS ABOVE";
-    hint.textContent = "Selected: " + name;
-    runHint.textContent = "Tap 0, 1, 2, 3, 4 or 6 to finish";
+    prompt.classList.remove("hidden"); label.textContent = name + " SELECTED — NOW TAP THE RUNS ABOVE";
+    hint.textContent = "Selected: " + name; runHint.textContent = "Tap 0, 1, 2, 3, 4 or 6 to finish";
   } else {
-    prompt.classList.add("hidden");
-    hint.textContent = "Then tap the runs above";
-    runHint.textContent = "Tap the result of the ball";
+    prompt.classList.add("hidden"); hint.textContent = "Then tap the runs above"; runHint.textContent = "Tap the result of the ball";
   }
 }
 
-function startNewInnings(event) {
-  event.preventDefault();
+function createMatch(players, overs) {
+  return {
+    version: 2, id: makeUuid(), matchNumber: null, playersPerSide: Number(players), overs: Number(overs),
+    currentInnings: 1, status: "innings1", target: null,
+    innings1: createQuickInnings(players, overs), innings2: null, result: null,
+    createdAt: new Date().toISOString(), updatedAt: null
+  };
+}
+function startNewMatch(event) {
+  if (event) event.preventDefault();
   showSetupError("");
-  const players = Number($("quickPlayersPerSide").value);
-  const overs = Number($("quickOversLimit").value);
-  if (innings && !window.confirm("Start a new quick score sheet? The current sheet on this browser will be replaced.")) return;
+  const players = Number($("quickPlayersPerSide").value), overs = Number($("quickOversLimit").value);
+  if (match && !window.confirm("Start a new match? The current match will remain saved in the database and can still be opened with its share link.")) return;
   try {
-    innings = createQuickInnings(players, overs);
-    clearPendingExtra();
-    persistInnings();
-    render();
-  } catch (error) {
-    showSetupError(error.message);
-  }
+    match = createMatch(players, overs); spectatorMode = false; innings = match.innings1;
+    clearPendingExtra(); persistLocal(); render(); queueCloudSave();
+  } catch (error) { showSetupError(error.message); }
 }
-
 function addDelivery(kind, runs) {
-  if (!innings || innings.completed) return;
+  if (!match || !innings || innings.completed || spectatorMode) return;
   showScoreError("");
   try {
     innings = recordDelivery(innings, kind, runs);
-    clearPendingExtra();
-    persistInnings();
-    render();
-  } catch (error) {
-    showScoreError(error.message);
-  }
+    if (match.currentInnings === 1) {
+      match.innings1 = innings;
+      if (innings.completed) match.status = "innings_break";
+    } else {
+      match.innings2 = innings;
+      if (innings.completed) { match.status = "completed"; match.result = getMatchResult(match); }
+    }
+    clearPendingExtra(); persistLocal(); render(); queueCloudSave();
+  } catch (error) { showScoreError(error.message); }
 }
-
 function undoDelivery() {
-  if (!innings || !innings.balls.length) return;
-  clearPendingExtra();
-  innings = undoLastDelivery(innings);
-  persistInnings();
-  render();
-}
-
-function finishInnings() {
-  if (!innings || innings.completed || !innings.balls.length) return;
-  if (!window.confirm("End this innings now? You can still undo the last delivery afterwards.")) return;
-  clearPendingExtra();
-  innings = endInnings(innings);
-  persistInnings();
-  render();
-}
-
-function startAnotherSheet() {
-  if (innings && !window.confirm("Start a new sheet? This will replace the saved quick score on this browser.")) return;
-  const players = innings?.playersPerSide || Number($("quickPlayersPerSide").value) || 11;
-  const overs = innings?.totalOvers || Number($("quickOversLimit").value) || 10;
-  innings = null;
-  clearPendingExtra();
-  persistInnings();
-  $("quickPlayersPerSide").value = String(players);
-  $("quickOversLimit").value = String(overs);
-  showScoreError("");
-  showSetupError("");
-  render();
-}
-
-function renderOversInto(target, groups, completed) {
-  if (!groups.length) {
-    target.innerHTML = '<div class="quick-empty">Your overs will appear here as you score.</div>';
-    return;
+  if (!match || !innings?.balls.length || spectatorMode) return;
+  clearPendingExtra(); innings = undoLastDelivery(innings);
+  if (match.currentInnings === 1) {
+    match.innings1 = innings; match.status = innings.completed ? "innings_break" : "innings1";
+  } else {
+    match.innings2 = innings; match.status = innings.completed ? "completed" : "innings2";
+    match.result = innings.completed ? getMatchResult(match) : null;
   }
-  target.innerHTML = groups.map((group, index) => {
-    const current = index === groups.length - 1 && !completed;
+  persistLocal(); render(); queueCloudSave();
+}
+function finishInnings() {
+  if (!match || spectatorMode) return;
+  if (match.currentInnings === 1) {
+    if (innings.completed) { startSecondInnings(); return; }
+    if (!innings.balls.length) return;
+    if (!window.confirm("End the first innings and set the chase target?")) return;
+    innings = endInnings(innings); match.innings1 = innings; match.status = "innings_break";
+    persistLocal(); render(); queueCloudSave(); return;
+  }
+  if (innings.completed || !innings.balls.length) return;
+  if (!window.confirm("End the second innings and complete this match?")) return;
+  innings = endInnings(innings); match.innings2 = innings; match.status = "completed";
+  match.result = getMatchResult(match); persistLocal(); render(); queueCloudSave();
+}
+function startSecondInnings() {
+  if (!match || match.currentInnings !== 1 || !innings.completed || spectatorMode) return;
+  const firstSummary = getInningsSummary(match.innings1);
+  match.target = firstSummary.totalRuns + 1;
+  match.currentInnings = 2;
+  match.innings2 = createQuickInnings(match.playersPerSide, match.overs, match.target);
+  match.status = "innings2"; match.result = null; innings = match.innings2;
+  clearPendingExtra(); persistLocal(); render(); queueCloudSave();
+}
+function startAnotherMatch() {
+  if (!window.confirm("Create a new match? The current match will remain saved and shareable.")) return;
+  const players = match?.playersPerSide || Number($("quickPlayersPerSide").value) || 11;
+  const overs = match?.overs || Number($("quickOversLimit").value) || 10;
+  $("quickPlayersPerSide").value = String(players); $("quickOversLimit").value = String(overs);
+  match = null; innings = null; spectatorMode = false; clearPendingExtra();
+  history.replaceState({}, "", window.location.pathname);
+  $("quickScoreView").classList.add("hidden"); $("quickSetupView").classList.remove("hidden");
+  $("quickShareMatchBtn").disabled = true; showScoreError(""); showSetupError("");
+}
+function getResultMessage() {
+  if (!match || !match.innings2 || match.status !== "completed") return "";
+  return match.result || getMatchResult(match) || "Match completed.";
+}
+
+function renderOverCards(inningsData, isCurrent) {
+  const groups = groupOvers(inningsData);
+  if (!groups.length) return '<div class="quick-empty">No deliveries recorded yet.</div>';
+  return groups.map((group, index) => {
+    const current = isCurrent && index === groups.length - 1 && !inningsData.completed;
     const eventHtml = group.balls.map(ball => {
       let className = "quick-ball-chip kind-" + ball.kind;
       if (ball.kind === "run" && ball.runs === 4) className += " kind-run-four";
@@ -167,126 +306,152 @@ function renderOversInto(target, groups, completed) {
     const legalLabel = group.legalBalls === 6 ? "6 legal balls" : group.legalBalls + " legal balls";
     const wicketLabel = group.wickets ? " · " + group.wickets + (group.wickets === 1 ? " wicket" : " wickets") : "";
     return '<article class="quick-over-card' + (current ? ' is-current' : '') + '">' +
-      '<div class="quick-over-head">' +
-        '<span class="quick-over-title">Over ' + group.overNumber + (current ? ' · IN PROGRESS' : '') + '</span>' +
-        '<span class="quick-over-meta">' + group.runs + ' runs · ' + legalLabel + wicketLabel + '</span>' +
-      '</div>' +
-      '<div class="quick-over-events">' + eventHtml + '</div>' +
-    '</article>';
+      '<div class="quick-over-head"><span class="quick-over-title">Over ' + group.overNumber + '</span>' +
+      '<span class="quick-over-meta">' + group.runs + ' runs · ' + legalLabel + wicketLabel + '</span></div>' +
+      '<div class="quick-over-events">' + eventHtml + '</div></article>';
   }).join("");
 }
-
-function renderOvers(groups, completed) {
-  renderOversInto($("quickOverList"), groups, completed);
-  renderOversInto($("quickFullscreenOverList"), groups, completed);
+function renderMatchHistory(target) {
+  if (!match) { target.innerHTML = '<div class="quick-empty">Your innings scorecards will appear here.</div>'; return; }
+  const rows = [{ number: 1, data: match.innings1, label: "1st innings" }, { number: 2, data: match.innings2, label: "2nd innings" }].filter(row => row.data);
+  target.innerHTML = rows.map(row => {
+    const summary = getInningsSummary(row.data);
+    const status = row.data.completed ? "COMPLETE" : "LIVE";
+    const targetLabel = row.number === 2 && match.target ? " · Target " + match.target : "";
+    return '<article class="quick-innings-card"><div class="quick-innings-card-head">' +
+      '<div><span class="quick-innings-label">' + row.label.toUpperCase() + ' · ' + status + '</span><strong>' +
+      summary.totalRuns + '/' + summary.wickets + '</strong></div><span class="quick-innings-meta">' +
+      summary.oversDisplay + ' / ' + match.overs + ' ov' + targetLabel + '</span></div>' +
+      '<div class="quick-innings-over-list">' + renderOverCards(row.data, match.currentInnings === row.number) + '</div></article>';
+  }).join("");
 }
-
-function renderFullscreenSummary(summary, groups) {
+function renderChase() {
+  const isChasing = match.currentInnings === 2 && match.target !== null;
+  $("quickChasePanel").classList.toggle("hidden", !isChasing);
+  $("quickMatchResultPanel").classList.toggle("hidden", match.status !== "completed");
+  $("quickMatchResultText").textContent = getResultMessage();
+  if (!isChasing) return;
+  const progress = getChaseProgress(innings, match.target);
+  $("quickTargetScore").textContent = String(progress.target);
+  $("quickRunsRequired").textContent = String(progress.runsRequired);
+  $("quickBallsRemaining").textContent = String(progress.ballsRemaining);
+  $("quickRequiredRate").textContent = progress.requiredRunRate === null ? "—" : progress.requiredRunRate.toFixed(2);
+}
+function renderFullscreen(summary) {
+  $("quickFullscreenMatchNumber").textContent = match.matchNumber ? "MATCH #" + match.matchNumber : "QUICK MATCH";
   $("quickFullscreenScore").textContent = summary.totalRuns + "/" + summary.wickets;
-  $("quickFullscreenOvers").textContent = summary.oversDisplay + " / " + innings.totalOvers + " OVERS";
+  $("quickFullscreenOvers").textContent = summary.oversDisplay + " / " + match.overs + " OVERS";
   $("quickFullscreenRunRate").textContent = "CRR " + summary.runRate.toFixed(2);
   $("quickFullscreenWickets").textContent = String(summary.wickets);
   $("quickFullscreenExtras").textContent = String(summary.extras);
   $("quickFullscreenLegalBalls").textContent = String(summary.legalBalls);
-  $("quickFullscreenStatus").textContent = innings.completed ? "INNINGS COMPLETE" : "LIVE INNINGS";
-  $("quickFullscreenStatus").classList.toggle("is-complete", innings.completed);
-  $("quickFullscreenOverCount").textContent = groups.length + (groups.length === 1 ? " over" : " overs");
-  const completion = $("quickFullscreenCompletion");
-  completion.classList.toggle("hidden", !innings.completed);
-  completion.textContent = innings.completionReason === "all-out" ? "All out — innings complete." :
-    innings.completionReason === "overs-complete" ? "Over limit reached — innings complete." :
-    "Innings ended manually.";
-  $("quickFullscreenFooterSummary").textContent = summary.totalRuns + "/" + summary.wickets + " in " + summary.oversDisplay + " overs";
-}
-
-function render() {
-  const setup = $("quickSetupView");
-  const score = $("quickScoreView");
-  if (!innings) {
-    setup.classList.remove("hidden");
-    score.classList.add("hidden");
-    $("quickFullscreenCard").classList.add("hidden");
-    document.body.classList.remove("quick-scorecard-open");
-    return;
+  $("quickFullscreenStatus").textContent = match.status === "completed" ? "MATCH COMPLETE" : (match.currentInnings === 1 ? "1ST INNINGS" : "2ND INNINGS");
+  $("quickFullscreenStatus").classList.toggle("is-complete", match.status === "completed");
+  $("quickFullscreenChase").classList.toggle("hidden", match.currentInnings !== 2 || match.target === null);
+  if (match.currentInnings === 2 && match.target !== null) {
+    const p = getChaseProgress(innings, match.target);
+    $("quickFullscreenChaseText").textContent = "Target " + p.target + " · " + p.runsRequired + " runs required · " + p.ballsRemaining + " balls remaining";
   }
-
-  setup.classList.add("hidden");
-  score.classList.remove("hidden");
-
+  const completed = innings.completed || match.status === "completed";
+  $("quickFullscreenCompletion").classList.toggle("hidden", !completed);
+  $("quickFullscreenCompletion").textContent = match.status === "completed" ? getResultMessage() :
+    match.currentInnings === 1 ? "First innings complete · target " + (summary.totalRuns + 1) : "Innings complete.";
+  renderMatchHistory($("quickFullscreenOverList"));
+  $("quickFullscreenFooterSummary").textContent = match.matchNumber ? "Match #" + match.matchNumber + " · " + (match.result || "Live scorecard") : "Quick match scorecard";
+}
+function render() {
+  if (!match || !innings) {
+    $("quickSetupView").classList.remove("hidden"); $("quickScoreView").classList.add("hidden");
+    $("quickFullscreenCard").classList.add("hidden"); document.body.classList.remove("quick-scorecard-open"); return;
+  }
+  $("quickSetupView").classList.add("hidden"); $("quickScoreView").classList.remove("hidden");
+  $("quickScoreView").classList.toggle("quick-viewer-mode", spectatorMode);
   const summary = getInningsSummary(innings);
-  const groups = groupOvers(innings);
-  $("quickSetupSummary").textContent = innings.playersPerSide + " players per side · " + innings.totalOvers + " overs";
+  $("quickMatchNumber").textContent = match.matchNumber ? "MATCH #" + match.matchNumber : "MATCH NOT SYNCED";
+  $("quickSetupSummary").textContent = match.playersPerSide + " players per side · " + match.overs + " overs · " + (match.currentInnings === 1 ? "1st innings" : "2nd innings");
+  if (spectatorMode) setSyncStatus("Shared read-only scorecard · updates automatically");
+  else if (match.matchNumber) setSyncStatus("Saved to database · Match #" + match.matchNumber);
+  else setSyncStatus("Saving to database…");
+  $("quickShareMatchBtn").disabled = !match.matchNumber;
+  $("quickNewSheetBtn").classList.toggle("hidden", spectatorMode);
   $("quickScoreText").textContent = summary.totalRuns + "/" + summary.wickets;
-  $("quickOversText").textContent = summary.oversDisplay + " / " + innings.totalOvers + " OVERS";
+  $("quickOversText").textContent = summary.oversDisplay + " / " + match.overs + " OVERS";
   $("quickRunRate").textContent = "CRR " + summary.runRate.toFixed(2);
   $("quickWickets").textContent = String(summary.wickets);
   $("quickExtras").textContent = String(summary.extras);
   $("quickLegalBalls").textContent = String(summary.legalBalls);
-  $("quickOverCount").textContent = groups.length + (groups.length === 1 ? " over" : " overs");
+  $("quickOverCount").textContent = groupOvers(innings).length + " current overs";
+  $("quickInningsStatus").textContent = match.status === "completed" ? "MATCH COMPLETE" : innings.completed ? "INNINGS COMPLETE" : "LIVE INNINGS";
+  $("quickInningsStatus").classList.toggle("is-complete", innings.completed || match.status === "completed");
+  if (match.status === "completed") {
+    $("quickCompletionMessage").textContent = getResultMessage(); $("quickCompletionMessage").classList.remove("hidden");
+  } else if (innings.completed) {
+    $("quickCompletionMessage").textContent = match.currentInnings === 1 ? "First innings complete. Target to chase: " + (summary.totalRuns + 1) + "." : "Second innings complete.";
+    $("quickCompletionMessage").classList.remove("hidden");
+  } else $("quickCompletionMessage").classList.add("hidden");
 
-  const status = $("quickInningsStatus");
-  status.textContent = innings.completed ? "INNINGS COMPLETE" : "LIVE INNINGS";
-  status.classList.toggle("is-complete", innings.completed);
-
-  const completion = $("quickCompletionMessage");
-  if (innings.completed) {
-    const message = innings.completionReason === "all-out" ? "All out — innings complete." :
-      innings.completionReason === "overs-complete" ? "Over limit reached — innings complete." :
-      "Innings ended manually.";
-    completion.textContent = message;
-    completion.classList.remove("hidden");
-  } else {
-    completion.classList.add("hidden");
-  }
-
-  document.querySelectorAll(".quick-score-key, .quick-extra-key").forEach(button => {
-    button.disabled = innings.completed;
-  });
-  $("quickUndoBtn").disabled = innings.balls.length === 0;
-  $("quickEndInningsBtn").disabled = innings.completed || innings.balls.length === 0;
+  $("quickEndInningsBtn").disabled = spectatorMode || (match.currentInnings === 2 && innings.completed);
+  $("quickEndInningsBtn").textContent = spectatorMode ? "Read-only scorecard" :
+    match.status === "completed" ? "Match complete" :
+    match.currentInnings === 1 && innings.completed ? "Start second innings →" :
+    match.currentInnings === 1 ? "End first innings →" : "End second innings →";
+  $("quickUndoBtn").disabled = spectatorMode || innings.balls.length === 0;
+  document.querySelectorAll(".quick-score-key, .quick-extra-key, #quickCancelExtraBtn").forEach(button => { button.disabled = spectatorMode || innings.completed; });
+  $("quickScoringControls").classList.toggle("hidden", spectatorMode);
+  $("quickOverList").innerHTML = renderOverCards(innings, !innings.completed);
+  renderChase();
+  renderMatchHistory($("quickMatchInningsList"));
+  renderFullscreen(summary);
   renderExtraSelection();
-  renderOvers(groups, innings.completed);
-  renderFullscreenSummary(summary, groups);
   showScoreError("");
 }
-
 async function openFullscreenScorecard() {
-  const overlay = $("quickFullscreenCard");
-  overlay.classList.remove("hidden");
-  document.body.classList.add("quick-scorecard-open");
-  $("quickFullscreenCloseBtn").focus();
+  const overlay = $("quickFullscreenCard"); overlay.classList.remove("hidden");
+  document.body.classList.add("quick-scorecard-open"); $("quickFullscreenCloseBtn").focus();
   if (typeof overlay.requestFullscreen === "function" && !document.fullscreenElement) {
-    try {
-      await overlay.requestFullscreen();
-    } catch {
-      // The fixed-position overlay remains full-screen when the browser API is unavailable.
-    }
+    try { await overlay.requestFullscreen(); } catch {}
   }
 }
-
 async function closeFullscreenScorecard() {
-  $("quickFullscreenCard").classList.add("hidden");
-  document.body.classList.remove("quick-scorecard-open");
+  $("quickFullscreenCard").classList.add("hidden"); document.body.classList.remove("quick-scorecard-open");
   if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
-    try {
-      await document.exitFullscreen();
-    } catch {
-      // The overlay is already hidden; browser fullscreen exit is optional.
-    }
+    try { await document.exitFullscreen(); } catch {}
   }
 }
+async function shareMatch() {
+  if (!match?.id || !match?.matchNumber) { setSyncStatus("Share link will be available after the database saves this match number.", true); return; }
+  const url = new URL(window.location.href); url.searchParams.set("quickMatch", match.id);
+  try {
+    if (navigator.share) await navigator.share({ title: "GroundScore Match #" + match.matchNumber, text: "Follow this live cricket scorecard", url: url.toString() });
+    else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url.toString()); setSyncStatus("Match link copied · Match #" + match.matchNumber); }
+    else window.prompt("Copy this match link", url.toString());
+  } catch (error) { if (error?.name !== "AbortError") setSyncStatus("Could not share this match link: " + error.message, true); }
+}
+async function initialize() {
+  const sharedId = new URLSearchParams(window.location.search).get("quickMatch");
+  const local = loadLocalMatch();
+  if (sharedId) {
+    if (local?.id === sharedId) {
+      match = local; spectatorMode = false; innings = activeInnings(); render();
+      if (!match.matchNumber) queueCloudSave();
+    } else {
+      try { await loadSharedMatch(sharedId); }
+      catch (error) { $("quickSetupError").textContent = error.message; $("quickSetupView").classList.remove("hidden"); $("quickScoreView").classList.add("hidden"); }
+    }
+    return;
+  }
+  if (local) {
+    match = local; spectatorMode = false; innings = activeInnings(); render();
+    if (!match.matchNumber) queueCloudSave();
+  } else render();
+}
 
-$("quickSetupForm").addEventListener("submit", startNewInnings);
+$("quickSetupForm").addEventListener("submit", startNewMatch);
 $("quickRunPad").addEventListener("click", event => {
   const button = event.target.closest("button[data-kind]");
   if (!button || button.disabled) return;
-  const kind = button.dataset.kind;
-  const runs = button.dataset.runs === undefined ? 0 : Number(button.dataset.runs);
-  if (kind === "wicket") {
-    clearPendingExtra();
-    addDelivery("wicket", 0);
-    return;
-  }
+  const kind = button.dataset.kind, runs = button.dataset.runs === undefined ? 0 : Number(button.dataset.runs);
+  if (kind === "wicket") { clearPendingExtra(); addDelivery("wicket", 0); return; }
   addDelivery(pendingExtraKind || "run", runs);
 });
 document.querySelector(".quick-extras-pad").addEventListener("click", event => {
@@ -297,24 +462,17 @@ document.querySelector(".quick-extras-pad").addEventListener("click", event => {
 $("quickCancelExtraBtn").addEventListener("click", clearPendingExtra);
 $("quickUndoBtn").addEventListener("click", undoDelivery);
 $("quickEndInningsBtn").addEventListener("click", finishInnings);
-$("quickNewSheetBtn").addEventListener("click", startAnotherSheet);
+$("quickNewSheetBtn").addEventListener("click", startAnotherMatch);
 $("quickPrintBtn").addEventListener("click", () => window.print());
+$("quickShareMatchBtn").addEventListener("click", shareMatch);
 $("quickFullscreenOpenBtn").addEventListener("click", openFullscreenScorecard);
 $("quickFullscreenCloseBtn").addEventListener("click", closeFullscreenScorecard);
 $("quickFullscreenPrintBtn").addEventListener("click", () => window.print());
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !$("quickFullscreenCard").classList.contains("hidden")) {
-    closeFullscreenScorecard();
-  }
+  if (event.key === "Escape" && !$("quickFullscreenCard").classList.contains("hidden")) closeFullscreenScorecard();
 });
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && $("quickFullscreenCard").classList.contains("hidden")) {
-    document.body.classList.remove("quick-scorecard-open");
-  }
+  if (!document.fullscreenElement && $("quickFullscreenCard").classList.contains("hidden")) document.body.classList.remove("quick-scorecard-open");
 });
 
-if (innings) {
-  $("quickPlayersPerSide").value = String(innings.playersPerSide);
-  $("quickOversLimit").value = String(innings.totalOvers);
-}
-render();
+initialize();

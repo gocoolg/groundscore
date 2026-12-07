@@ -148,3 +148,55 @@ body.quick-scorecard-open{overflow:hidden}
 @media print{
   .quick-scorecard-fullscreen{display:none!important}
 }
+
+.quick-sync-status{margin:5px 0 0;color:#728781;font-size:10px;line-height:1.4;max-width:470px;overflow-wrap:anywhere}
+.quick-sync-status.is-error{color:#b52e3c}
+.quick-toolbar-actions .btn:disabled{opacity:.42}
+.quick-chase-panel{display:grid;grid-template-columns:1fr 2.8fr;gap:15px;margin-top:12px;padding:15px 17px;border:1px solid #c9e8dd;border-radius:14px;background:#ecf8f3}
+.quick-chase-target,.quick-chase-progress>div{display:flex;flex-direction:column;gap:5px}
+.quick-chase-target{justify-content:center;border-right:1px solid #cce6dc}
+.quick-chase-target span,.quick-chase-progress span{font-size:8px;letter-spacing:1px;color:#64867c;font-weight:950}
+.quick-chase-target strong{font-size:30px;line-height:1;color:#075e55}
+.quick-chase-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-items:center}
+.quick-chase-progress strong{font-size:17px;color:#153d38;font-variant-numeric:tabular-nums}
+.quick-match-result{margin-top:12px;padding:14px 16px;border-radius:12px;background:#e7f5ec;border:1px solid #b9dfc7}
+.quick-match-result .eyebrow{margin-bottom:4px}
+.quick-match-result strong{display:block;font-size:17px;color:#086b4c}
+.quick-match-history{margin-top:26px}
+.quick-match-innings-list{display:grid;gap:12px}
+.quick-innings-card{background:#fff;border:1px solid #dfe9e6;border-radius:13px;padding:14px;box-shadow:0 3px 12px #082f2d07}
+.quick-innings-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #e9efed}
+.quick-innings-card-head>div{display:flex;flex-direction:column;gap:4px}
+.quick-innings-label{font-size:8px;letter-spacing:1px;color:#08786f;font-weight:950}
+.quick-innings-card-head strong{font-size:25px;color:#153d38;font-variant-numeric:tabular-nums}
+.quick-innings-meta{font-size:10px;color:#7d8e89;text-align:right;font-weight:850}
+.quick-innings-over-list{display:grid;gap:8px}
+.quick-viewer-mode .quick-scoring-controls,.quick-viewer-mode #quickNewSheetBtn{display:none!important}
+.quick-viewer-mode .quick-score-toolbar{align-items:flex-start}
+.quick-scorecard-fullscreen .quick-innings-card{padding:10px}
+.quick-scorecard-fullscreen .quick-innings-card-head strong{font-size:21px}
+.quick-scorecard-fullscreen .quick-over-card{padding:9px}
+.quick-fullscreen-chase{margin-top:10px;padding:8px 10px;border-radius:8px;background:#ffffff16;color:#d8f6ea;font-size:10px;font-weight:900;letter-spacing:.3px}
+.quick-fullscreen-chase.hidden{display:none}
+.quick-scorecard-fullscreen .quick-fullscreen-over-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:8px;padding-bottom:5px}
+@media(max-width:650px){
+  .quick-toolbar-actions{max-width:175px}
+  .quick-toolbar-actions .btn{font-size:9px;padding:7px 8px}
+  .quick-chase-panel{grid-template-columns:1fr;padding:12px;gap:10px}
+  .quick-chase-target{border-right:0;border-bottom:1px solid #cce6dc;padding-bottom:9px}
+  .quick-chase-target strong{font-size:25px}
+  .quick-chase-progress{gap:6px}
+  .quick-chase-progress strong{font-size:14px}
+  .quick-chase-progress span{font-size:7px}
+  .quick-innings-card{padding:11px}
+  .quick-sync-status{max-width:220px}
+}
+@media(max-width:380px){
+  .quick-score-toolbar{flex-direction:column}
+  .quick-toolbar-actions{max-width:none;width:100%;justify-content:flex-start}
+}
+@media print{
+  .quick-scoring-controls,.quick-bottom-actions,.quick-score-toolbar{display:none!important}
+  .quick-chase-panel,.quick-innings-card{break-inside:avoid}
+  .quick-innings-card{box-shadow:none}
+}

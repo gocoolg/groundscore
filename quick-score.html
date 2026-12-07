@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-quickscore-extras-fullscreen-v2">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-two-innings-share">
 </head>
 <body>
   <header class="topbar">
@@ -50,11 +50,16 @@
     <section id="quickScoreView" class="quick-score-view hidden">
       <div class="quick-score-toolbar">
         <div>
-          <span class="eyebrow">QUICK SCORE SHEET</span>
-          <h1>Innings scorecard</h1>
+          <span id="quickMatchNumber" class="eyebrow">SAVING MATCH NUMBER…</span>
+          <h1>Match scorecard</h1>
           <p id="quickSetupSummary" class="muted"></p>
+          <p id="quickSyncStatus" class="quick-sync-status" role="status" aria-live="polite">Saving match to cloud…</p>
         </div>
-        <div class="quick-toolbar-actions"><button id="quickFullscreenOpenBtn" class="btn btn-secondary" type="button">⛶ Full-screen scorecard</button><button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New sheet</button></div>
+        <div class="quick-toolbar-actions">
+          <button id="quickShareMatchBtn" class="btn btn-secondary" type="button" disabled>Share match ↗</button>
+          <button id="quickFullscreenOpenBtn" class="btn btn-secondary" type="button">⛶ Full-screen</button>
+          <button id="quickNewSheetBtn" class="btn btn-quiet" type="button">＋ New match</button>
+        </div>
       </div>
 
       <section class="quick-board" aria-live="polite">
@@ -77,7 +82,20 @@
         <p id="quickCompletionMessage" class="quick-completion-message hidden"></p>
       </section>
 
-      <section class="quick-scoring-controls">
+      <section id="quickChasePanel" class="quick-chase-panel hidden" aria-live="polite">
+        <div class="quick-chase-target"><span>TARGET</span><strong id="quickTargetScore">—</strong></div>
+        <div class="quick-chase-progress">
+          <div><span>RUNS REQUIRED</span><strong id="quickRunsRequired">—</strong></div>
+          <div><span>BALLS REMAINING</span><strong id="quickBallsRemaining">—</strong></div>
+          <div><span>REQUIRED RATE</span><strong id="quickRequiredRate">—</strong></div>
+        </div>
+      </section>
+      <section id="quickMatchResultPanel" class="quick-match-result hidden" aria-live="polite">
+        <span class="eyebrow">MATCH RESULT</span>
+        <strong id="quickMatchResultText"></strong>
+      </section>
+
+      <section id="quickScoringControls" class="quick-scoring-controls">
         <div class="quick-section-heading">
           <div><span class="eyebrow">ONE-TAP SCORING</span><h2>Record a delivery</h2></div>
           <span class="quick-tap-hint">Tap the result of the ball</span>
@@ -114,11 +132,20 @@
 
       <section class="quick-overs-section">
         <div class="quick-section-heading">
-          <div><span class="eyebrow">COMPLETE INNINGS</span><h2>Over-by-over sheet</h2></div>
+          <div><span class="eyebrow">CURRENT INNINGS</span><h2>Over-by-over sheet</h2></div>
           <span id="quickOverCount" class="quick-over-count">0 overs</span>
         </div>
         <div id="quickOverList" class="quick-over-list">
           <div class="quick-empty">Your overs will appear here as you score.</div>
+        </div>
+      </section>
+
+      <section class="quick-match-history">
+        <div class="quick-section-heading">
+          <div><span class="eyebrow">COMPLETE MATCH</span><h2>Both innings scorecards</h2></div>
+        </div>
+        <div id="quickMatchInningsList" class="quick-match-innings-list">
+          <div class="quick-empty">Your innings scorecards will appear here.</div>
         </div>
       </section>
 
@@ -130,9 +157,9 @@
     </section>
   </main>
 
-  <section id="quickFullscreenCard" class="quick-scorecard-fullscreen hidden" role="dialog" aria-modal="true" aria-label="Full screen innings scorecard">
+  <section id="quickFullscreenCard" class="quick-scorecard-fullscreen hidden" role="dialog" aria-modal="true" aria-label="Full screen match scorecard">
     <header class="quick-fullscreen-header">
-      <div class="quick-fullscreen-brand"><span class="brand-ball">G</span><span><strong>GroundScore</strong><small>QUICK SCORECARD</small></span></div>
+      <div class="quick-fullscreen-brand"><span class="brand-ball">G</span><span><strong>GroundScore</strong><small id="quickFullscreenMatchNumber">QUICK MATCH</small></span></div>
       <button id="quickFullscreenCloseBtn" class="btn btn-quiet" type="button">✕ Close</button>
     </header>
     <section class="quick-fullscreen-board">
@@ -149,11 +176,14 @@
         <div><span>EXTRAS</span><strong id="quickFullscreenExtras">0</strong></div>
         <div><span>LEGAL BALLS</span><strong id="quickFullscreenLegalBalls">0</strong></div>
       </div>
+      <div id="quickFullscreenChase" class="quick-fullscreen-chase hidden">
+        <span id="quickFullscreenChaseText">Target 0 · 0 runs required · 0 balls remaining</span>
+      </div>
       <p id="quickFullscreenCompletion" class="quick-completion-message hidden"></p>
     </section>
     <section class="quick-fullscreen-overs-section">
-      <div class="quick-fullscreen-section-head"><div><span class="eyebrow">LIVE INNINGS</span><h2>Over-by-over scorecard</h2></div><span id="quickFullscreenOverCount" class="quick-over-count">0 overs</span></div>
-      <div id="quickFullscreenOverList" class="quick-over-list quick-fullscreen-over-list"><div class="quick-empty">Your overs will appear here as you score.</div></div>
+      <div class="quick-fullscreen-section-head"><div><span class="eyebrow">MATCH SCORECARD</span><h2>Both innings</h2></div></div>
+      <div id="quickFullscreenOverList" class="quick-over-list quick-fullscreen-over-list"><div class="quick-empty">Your innings scorecards will appear here.</div></div>
     </section>
     <footer class="quick-fullscreen-footer">
       <span id="quickFullscreenFooterSummary">Waiting for the first delivery</span>
@@ -161,6 +191,7 @@
     </footer>
   </section>
 
-  <script type="module" src="quick-score.js?v=gs-20261207-quickscore-extras-fullscreen"></script>
+  <script src="config.js"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-two-innings-share"></script>
 </body>
 </html>

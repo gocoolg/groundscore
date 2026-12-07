@@ -1,29 +1,21 @@
 const DELIVERY_INFO = {
-  run: { label: "", legal: true },
-  wicket: { label: "W", legal: true },
-  wide: { label: "WD", legal: false },
-  "no-ball": { label: "NB", legal: false }
+  run: { legal: true },
+  wicket: { legal: true },
+  wide: { legal: false },
+  "no-ball": { legal: false }
 };
-
 const VALID_RUNS = [0, 1, 2, 3, 4, 6];
 
-export function createQuickInnings(playersPerSide, overs) {
+export function createQuickInnings(playersPerSide, overs, target = null) {
   const players = Number(playersPerSide);
   const limit = Number(overs);
-  if (!Number.isInteger(players) || players < 2 || players > 15) {
-    throw new Error("Players per side must be between 2 and 15.");
-  }
-  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-    throw new Error("Overs must be between 1 and 50.");
-  }
+  if (!Number.isInteger(players) || players < 2 || players > 15) throw new Error("Players per side must be between 2 and 15.");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Overs must be between 1 and 50.");
+  if (target !== null && (!Number.isInteger(Number(target)) || Number(target) < 1)) throw new Error("A chase target must be a positive whole number.");
   return {
-    version: 1,
-    playersPerSide: players,
-    totalOvers: limit,
-    balls: [],
-    completed: false,
-    completionReason: null,
-    createdAt: new Date().toISOString()
+    version: 2, playersPerSide: players, totalOvers: limit,
+    target: target === null ? null : Number(target),
+    balls: [], completed: false, completionReason: null, createdAt: new Date().toISOString()
   };
 }
 
@@ -37,14 +29,33 @@ export function getInningsSummary(innings) {
   const remainder = legalBalls % 6;
   const runRate = legalBalls ? totalRuns / (legalBalls / 6) : 0;
   return {
-    totalRuns,
-    wickets,
-    legalBalls,
-    extras,
-    oversDisplay: overs + "." + remainder,
-    runRate,
+    totalRuns, wickets, legalBalls, extras, oversDisplay: overs + "." + remainder, runRate,
     maxLegalBalls: Number(innings?.totalOvers || 0) * 6
   };
+}
+
+export function getChaseProgress(innings, target) {
+  const summary = getInningsSummary(innings);
+  const runsRequired = Math.max(0, Number(target) - summary.totalRuns);
+  const ballsRemaining = Math.max(0, summary.maxLegalBalls - summary.legalBalls);
+  return {
+    target: Number(target), runsRequired, ballsRemaining,
+    requiredRunRate: ballsRemaining > 0 ? runsRequired * 6 / ballsRemaining : null,
+    reached: runsRequired === 0
+  };
+}
+
+export function getMatchResult(match) {
+  if (!match?.innings1 || !match?.innings2) return null;
+  const first = getInningsSummary(match.innings1);
+  const second = getInningsSummary(match.innings2);
+  const target = Number(match.target || first.totalRuns + 1);
+  if (second.totalRuns >= target) {
+    const wicketsRemaining = Math.max(0, Number(match.playersPerSide || match.innings2.playersPerSide || 11) - 1 - second.wickets);
+    return "Chasing side won by " + wicketsRemaining + (wicketsRemaining === 1 ? " wicket" : " wickets");
+  }
+  if (second.totalRuns === first.totalRuns) return "Match tied";
+  return "First innings side won by " + (first.totalRuns - second.totalRuns) + " runs";
 }
 
 export function formatOvers(legalBalls) {
@@ -56,52 +67,33 @@ export function recordDelivery(innings, kind, runs = 0) {
   if (!innings || innings.completed) throw new Error("This innings has ended.");
   const info = DELIVERY_INFO[kind];
   if (!info) throw new Error("Choose a valid delivery type.");
-
   const value = Number(runs);
-  if (!Number.isInteger(value) || !VALID_RUNS.includes(value)) {
-    throw new Error("Runs must be 0, 1, 2, 3, 4 or 6.");
-  }
+  if (!Number.isInteger(value) || !VALID_RUNS.includes(value)) throw new Error("Runs must be 0, 1, 2, 3, 4 or 6.");
 
-  let totalRuns = 0;
-  let extraRuns = 0;
-  let runsOffBat = 0;
-  let notation = "";
-
+  let totalRuns = 0, extraRuns = 0, runsOffBat = 0, notation = "";
   if (kind === "run") {
-    totalRuns = value;
-    runsOffBat = value;
-    notation = String(value);
+    totalRuns = value; runsOffBat = value; notation = String(value);
   } else if (kind === "wicket") {
     if (value !== 0) throw new Error("A wicket delivery cannot include runs in Quick Score.");
     notation = "W";
   } else if (kind === "wide") {
-    totalRuns = 1 + value;
-    extraRuns = totalRuns;
-    notation = "WD+" + value;
+    totalRuns = 1 + value; extraRuns = totalRuns; notation = "WD+" + value;
   } else if (kind === "no-ball") {
-    totalRuns = 1 + value;
-    extraRuns = 1;
-    runsOffBat = value;
-    notation = "NB+" + value;
+    totalRuns = 1 + value; extraRuns = 1; runsOffBat = value; notation = "NB+" + value;
   }
 
   const delivery = {
-    kind,
-    runs: totalRuns,
-    extraRuns,
-    runsOffBat,
-    completedRuns: value,
-    isLegal: info.legal,
-    notation
+    kind, runs: totalRuns, extraRuns, runsOffBat, completedRuns: value,
+    isLegal: info.legal, notation
   };
   const next = { ...innings, balls: [...innings.balls, delivery] };
   const summary = getInningsSummary(next);
-  if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
-    next.completed = true;
-    next.completionReason = "all-out";
+  if (next.target && summary.totalRuns >= Number(next.target)) {
+    next.completed = true; next.completionReason = "target-reached";
+  } else if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
+    next.completed = true; next.completionReason = "all-out";
   } else if (summary.legalBalls >= summary.maxLegalBalls) {
-    next.completed = true;
-    next.completionReason = "overs-complete";
+    next.completed = true; next.completionReason = "overs-complete";
   }
   return next;
 }
@@ -115,12 +107,12 @@ export function undoLastDelivery(innings) {
   if (!innings || !innings.balls.length) return innings;
   const next = { ...innings, balls: innings.balls.slice(0, -1), completed: false, completionReason: null };
   const summary = getInningsSummary(next);
-  if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
-    next.completed = true;
-    next.completionReason = "all-out";
+  if (next.target && summary.totalRuns >= Number(next.target)) {
+    next.completed = true; next.completionReason = "target-reached";
+  } else if (summary.wickets >= Math.max(1, innings.playersPerSide - 1)) {
+    next.completed = true; next.completionReason = "all-out";
   } else if (summary.legalBalls >= summary.maxLegalBalls) {
-    next.completed = true;
-    next.completionReason = "overs-complete";
+    next.completed = true; next.completionReason = "overs-complete";
   }
   return next;
 }
@@ -129,30 +121,18 @@ export function groupOvers(innings) {
   const groups = [];
   let deliveries = [];
   let legalInOver = 0;
-  const balls = Array.isArray(innings?.balls) ? innings.balls : [];
-
-  for (const delivery of balls) {
-    if (legalInOver >= 6) {
-      groups.push(deliveries);
-      deliveries = [];
-      legalInOver = 0;
-    }
+  for (const delivery of Array.isArray(innings?.balls) ? innings.balls : []) {
+    if (legalInOver >= 6) { groups.push(deliveries); deliveries = []; legalInOver = 0; }
     deliveries.push(delivery);
     if (delivery.isLegal) legalInOver += 1;
   }
   if (deliveries.length) groups.push(deliveries);
-
-  return groups.map((overBalls, index) => {
-    const runs = overBalls.reduce((sum, ball) => sum + Number(ball.runs || 0), 0);
-    const wickets = overBalls.filter(ball => ball.kind === "wicket").length;
-    const legalBalls = overBalls.filter(ball => ball.isLegal).length;
-    return {
-      overNumber: index + 1,
-      balls: overBalls,
-      runs,
-      wickets,
-      legalBalls,
-      complete: legalBalls === 6
-    };
-  });
+  return groups.map((overBalls, index) => ({
+    overNumber: index + 1,
+    balls: overBalls,
+    runs: overBalls.reduce((sum, ball) => sum + Number(ball.runs || 0), 0),
+    wickets: overBalls.filter(ball => ball.kind === "wicket").length,
+    legalBalls: overBalls.filter(ball => ball.isLegal).length,
+    complete: overBalls.filter(ball => ball.isLegal).length === 6
+  }));
 }

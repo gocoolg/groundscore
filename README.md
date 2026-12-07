@@ -71,7 +71,7 @@ GroundScore is a mobile-first cricket scoring and tournament platform for local 
 - Set the number of players per side and the innings over limit, then start scoring immediately without creating a tournament or entering team and player names.
 - Record runs and wickets with one tap. For a wide or no-ball, select the delivery type and then tap the additional runs (0, 1, 2, 3, 4 or 6); the over sheet records notation such as `WD+4` or `NB+6`. Each remains an illegal delivery and receives the one-run penalty.
 - Review every over in the innings with ball notation, over totals, wickets and extras. Open a full-screen, phone-friendly scorecard, undo the last delivery, end an innings manually or print the score sheet.
-- The active quick sheet is automatically saved in the same browser using local storage. It is separate from tournament matches and is not synced to Supabase.
+- Each Quick Score match is saved in Supabase with a database-generated match number, unique share link, both innings and every delivery. Shared links open a read-only scorecard that refreshes automatically. The scorer's current match is also cached locally so it can be resumed in that browser.
 
 ### Spectator sharing
 - Copy a direct link to an individual match.
@@ -203,8 +203,9 @@ If the project was set up using an older version of GroundScore, apply any featu
 | [`20261125_site_viewer_presence.sql`](supabase/migrations/20261125_site_viewer_presence.sql) | Adds a private heartbeat table and RPC for the homepage live viewer count. |
 | [`20261120_delete_tournament_admin.sql`](supabase/migrations/20261120_delete_tournament_admin.sql) | Creates the restricted database function used by the delete Edge Function. |
 | [`20261120_revoke_public_deletes.sql`](supabase/migrations/20261120_revoke_public_deletes.sql) | Revokes direct hard-delete privileges from the anonymous browser role. |
+| [`20261207_quick_matches.sql`](supabase/migrations/20261207_quick_matches.sql) | Adds database-backed Quick Score matches, sequential match numbers and shareable two-innings scorecards. |
 
-Run each required SQL file in the Supabase SQL Editor. The migrations are safe to re-run where they use `IF NOT EXISTS`, `CREATE OR REPLACE` or policy replacement.
+Run each required SQL file in the Supabase SQL Editor. Run `20261207_quick_matches.sql` to upgrade an existing project so Quick Score can save and share matches. The root `schema.sql` includes the same Quick Score table setup for new projects. The migrations are safe to re-run where they use `IF NOT EXISTS`, `CREATE OR REPLACE` or policy replacement.
 
 ---
 
@@ -235,6 +236,8 @@ Run JavaScript syntax checks:
 ```bash
 node --check app.js
 node --check js/scoring-engine.js
+node --check quick-score.js
+node --check js/quick-score-engine.js
 ```
 
 GitHub Actions runs the syntax checks, scoring regression tests and tournament-deletion Edge Function type-check on pushes and pull requests to the repository.
