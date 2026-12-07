@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-wicket-display-fix">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-single-player">
 </head>
 <body>
   <header class="topbar">
@@ -51,8 +51,8 @@
         <h2>Set up your innings</h2>
         <div class="quick-setup-fields">
           <label for="quickPlayersPerSide">Players per side
-            <input id="quickPlayersPerSide" name="playersPerSide" type="number" min="2" max="15" value="11" required>
-            <small>All out when one player remains</small>
+            <input id="quickPlayersPerSide" name="playersPerSide" type="number" min="1" max="15" value="11" required>
+            <small>1 player is supported; that innings ends on their wicket</small>
           </label>
           <label for="quickOversLimit">Number of overs
             <input id="quickOversLimit" name="overs" type="number" min="1" max="50" value="10" required>
@@ -215,6 +215,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-wicket-display-fix"></script>
+  <script type="module" src="quick-score.js?v=gs-20261207-single-player"></script>
 </body>
 </html>

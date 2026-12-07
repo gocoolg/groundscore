@@ -9,7 +9,7 @@ const VALID_RUNS = [0, 1, 2, 3, 4, 6];
 export function createQuickInnings(playersPerSide, overs, target = null) {
   const players = Number(playersPerSide);
   const limit = Number(overs);
-  if (!Number.isInteger(players) || players < 2 || players > 15) throw new Error("Players per side must be between 2 and 15.");
+  if (!Number.isInteger(players) || players < 1 || players > 15) throw new Error("Players per side must be between 1 and 15.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Overs must be between 1 and 50.");
   if (target !== null && (!Number.isInteger(Number(target)) || Number(target) < 1)) throw new Error("A chase target must be a positive whole number.");
   return {
@@ -51,7 +51,9 @@ export function getMatchResult(match) {
   const second = getInningsSummary(match.innings2);
   const target = Number(match.target || first.totalRuns + 1);
   if (second.totalRuns >= target) {
-    const wicketsRemaining = Math.max(0, Number(match.playersPerSide || match.innings2.playersPerSide || 11) - 1 - second.wickets);
+    const playersPerSide = Number(match.playersPerSide || match.innings2.playersPerSide || 11);
+    if (playersPerSide === 1) return "Chasing side won with the lone batter unbeaten";
+    const wicketsRemaining = Math.max(0, playersPerSide - 1 - second.wickets);
     return "Chasing side won by " + wicketsRemaining + (wicketsRemaining === 1 ? " wicket" : " wickets");
   }
   if (second.totalRuns === first.totalRuns) return "Match tied";

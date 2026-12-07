@@ -11,9 +11,55 @@ test("creates validated innings and supports an optional chase target", () => {
   assert.equal(innings.totalOvers, 12);
   assert.equal(innings.target, null);
   assert.equal(createQuickInnings(8, 12, 75).target, 75);
-  assert.throws(() => createQuickInnings(1, 10), /Players per side/);
+  assert.equal(createQuickInnings(1, 10).playersPerSide, 1);\n  assert.throws(() => createQuickInnings(0, 10), /Players per side/);
   assert.throws(() => createQuickInnings(11, 51), /Overs/);
   assert.throws(() => createQuickInnings(11, 10, 0), /target/);
+});
+
+test("allows one player to bat alone until their wicket or the overs finish", () => {
+  let innings = createQuickInnings(1, 2);
+  assert.equal(innings.completed, false);
+  innings = recordDelivery(innings, "run", 4);
+  innings = recordDelivery(innings, "run", 2);
+  assert.equal(getInningsSummary(innings).totalRuns, 6);
+  assert.equal(getInningsSummary(innings).wickets, 0);
+  assert.equal(innings.completed, false);
+
+  innings = recordDelivery(innings, "wicket");
+  assert.equal(innings.completed, true);
+  assert.equal(innings.completionReason, "all-out");
+  assert.equal(getInningsSummary(innings).wickets, 1);
+  assert.equal(getInningsSummary(innings).legalBalls, 3);
+});
+
+test("a one-player chase can reach the target and wins with the batter unbeaten", () => {
+  let chase = createQuickInnings(1, 2, 5);
+  chase = recordDelivery(chase, "run", 4);
+  chase = recordDelivery(chase, "run", 1);
+  assert.equal(chase.completed, true);
+  assert.equal(chase.completionReason, "target-reached");
+  assert.equal(getMatchResult({
+    playersPerSide: 1,
+    innings1: createQuickInnings(1, 2),
+    innings2: chase,
+    target: 5
+  }), "Chasing side won with the lone batter unbeaten");
+});
+
+test("a one-player innings also ends on a wicket delivered with a wide or no-ball", () => {
+  let wide = createQuickInnings(1, 2);
+  wide = recordDelivery(wide, "wide", 0, { wicket: true });
+  assert.equal(wide.completed, true);
+  assert.equal(wide.completionReason, "all-out");
+  assert.equal(getInningsSummary(wide).wickets, 1);
+  assert.equal(getInningsSummary(wide).legalBalls, 0);
+
+  let noBall = createQuickInnings(1, 2);
+  noBall = recordDelivery(noBall, "no-ball", 0, { wicket: true });
+  assert.equal(noBall.completed, true);
+  assert.equal(noBall.completionReason, "all-out");
+  assert.equal(getInningsSummary(noBall).wickets, 1);
+  assert.equal(getInningsSummary(noBall).legalBalls, 0);
 });
 
 test("groups six legal balls into an over and starts the next over", () => {
