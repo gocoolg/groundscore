@@ -72,7 +72,7 @@ GroundScore is a mobile-first cricket scoring and tournament platform for local 
 - Record runs and wickets with one tap. Select Wide or No Ball, then tap the runs or Wicket; combined dismissals are shown as `WD+W` and `NB+W`, keep the one-run penalty and do not use a legal ball. Additional-run versions are shown as `WD+4` or `NB+6`.
 - Review every over in the innings with ball notation, over totals, wickets and extras. Open a full-screen, phone-friendly scorecard, undo the last delivery, end an innings manually or print the score sheet.
 - The Quick Matches home screen lists saved matches with their match number, both innings scores, live chase progress and match status. Open a saved match or share its link. Delete a match from the listing after confirmation; deletion hides it from the list and shared links while retaining the database record for recovery.
-- Each Quick Score match is saved in Supabase with a database-generated match number, unique share link, both innings and every delivery. Shared links open a read-only scorecard that refreshes automatically. The scorer's current match is also cached locally so it can be resumed in that browser.
+- Each Quick Score match is saved in Supabase with a database-generated match number, unique share link, both innings and every delivery. Shared links open a collaborative scorecard: anyone with the link can add deliveries, undo the last ball and end an innings. Scores refresh automatically across devices; simultaneous edits use a version check to prevent silent overwrites. The scorer's current match is also cached locally so it can be resumed in that browser.
 
 ### Spectator sharing
 - Copy a direct link to an individual match.
@@ -205,9 +205,10 @@ If the project was set up using an older version of GroundScore, apply any featu
 | [`20261120_delete_tournament_admin.sql`](supabase/migrations/20261120_delete_tournament_admin.sql) | Creates the restricted database function used by the delete Edge Function. |
 | [`20261120_revoke_public_deletes.sql`](supabase/migrations/20261120_revoke_public_deletes.sql) | Revokes direct hard-delete privileges from the anonymous browser role. |
 | [`20261207_quick_matches.sql`](supabase/migrations/20261207_quick_matches.sql) | Adds database-backed Quick Score matches, sequential match numbers and shareable two-innings scorecards. |
+| [`20261210_quick_matches_collaborative_scoring.sql`](supabase/migrations/20261210_quick_matches_collaborative_scoring.sql) | Lets anyone with a shared Quick Score link score, with conflict-safe shared updates. |
 | [`20261207_quick_matches_soft_delete.sql`](supabase/migrations/20261207_quick_matches_soft_delete.sql) | Adds reversible deletion from the Quick Matches listing without granting hard DELETE access. |\n| [`20261207_quick_matches_single_player.sql`](supabase/migrations/20261207_quick_matches_single_player.sql) | Allows Quick Score matches with one player per side. |
 
-Run each required SQL file in the Supabase SQL Editor. Run `20261207_quick_matches.sql` to upgrade an existing project so Quick Score can save and share matches. Run `20261207_quick_matches_soft_delete.sql` to enable the Quick Matches Delete action. Run `20261207_quick_matches_single_player.sql` to allow one-player matches in an existing Quick Matches table. The root `schema.sql` includes the same Quick Score table setup for new projects. The migrations are safe to re-run where they use `IF NOT EXISTS`, `CREATE OR REPLACE` or policy replacement.
+Run each required SQL file in the Supabase SQL Editor. Run `20261207_quick_matches.sql` to upgrade an existing project so Quick Score can save and share matches. Run `20261210_quick_matches_collaborative_scoring.sql` to enable collaborative scoring and conflict-safe updates. Run `20261207_quick_matches_soft_delete.sql` to enable the Quick Matches Delete action. Run `20261207_quick_matches_single_player.sql` to allow one-player matches in an existing Quick Matches table. The root `schema.sql` includes the same Quick Score table setup for new projects. The migrations are safe to re-run where they use `IF NOT EXISTS`, `CREATE OR REPLACE` or policy replacement.
 
 ---
 

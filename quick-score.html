@@ -7,7 +7,7 @@
   <meta name="description" content="GroundScore Quick Score — a simple over-by-over cricket score sheet.">
   <title>Quick Score — GroundScore</title>
   <link rel="stylesheet" href="styles.css?v=gs-20261207-quick-score">
-  <link rel="stylesheet" href="quick-score.css?v=gs-20261207-engine-export-fix">
+  <link rel="stylesheet" href="quick-score.css?v=gs-20261210-collaborative-scoring">
 </head>
 <body>
   <header class="topbar">
@@ -62,7 +62,7 @@
         <p id="quickSetupError" class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-wide" type="submit">Start scoring →</button>
       </form>
-      <p class="quick-local-note"><span aria-hidden="true">●</span> Your score sheet saves automatically in this browser.</p>
+      <p class="quick-local-note"><span aria-hidden="true">●</span> Matches are saved to the cloud and can be scored by anyone with the shared link.</p>
 
     </section>
 
@@ -184,7 +184,7 @@
         <button id="quickPrintBtn" class="btn btn-secondary" type="button">Print score sheet ↗</button>
         <a class="btn btn-quiet" href="./">Back to GroundScore</a>
       </div>
-      <p class="quick-local-note"><span aria-hidden="true">●</span> Automatically saved on this device. This quick sheet is separate from tournament matches.</p>
+      <p class="quick-local-note"><span aria-hidden="true">●</span> Saved to the cloud. Anyone with the shared match link can score.</p>
     </section>
   </main>
 
@@ -223,6 +223,6 @@
   </section>
 
   <script src="config.js"></script>
-  <script type="module" src="quick-score.js?v=gs-20261207-engine-export-fix"></script>
+  <script type="module" src="quick-score.js?v=gs-20261210-collaborative-scoring"></script>
 </body>
 </html>
