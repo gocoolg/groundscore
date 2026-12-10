@@ -26,7 +26,7 @@ drop policy if exists quick_matches_public_update on public.quick_matches;
 create policy quick_matches_public_update
   on public.quick_matches for update to anon
   using (is_deleted = false)
-  with check (is_deleted = false);
+  with check (true);
 
 grant update on public.quick_matches to anon;
 
