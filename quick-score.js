@@ -189,7 +189,7 @@ function queueCloudSave() {
           lastRemoteUpdatedAt = row.updated_at;
           persistLocal();
           render();
-          setSyncStatus("Another scorer saved first. Latest score loaded — please record your delivery again.", true);
+          setSyncStatus("Another scorer updated this match first. Latest score loaded — review it before retrying your action.", true);
         } catch (reloadError) {
           setSyncStatus("This match changed elsewhere and could not be refreshed: " + reloadError.message, true);
         }

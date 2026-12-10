@@ -2,6 +2,9 @@
 -- Anyone who has the UUID share link may add deliveries. The DB-generated
 -- updated_at value is used as an optimistic-concurrency token by the scorer.
 
+alter table public.quick_matches
+  add column if not exists is_deleted boolean not null default false;
+
 create or replace function public.quick_matches_touch_updated_at()
 returns trigger
 language plpgsql
